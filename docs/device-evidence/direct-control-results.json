@@ -1,0 +1,118 @@
+{
+  "device": "emulator-5560",
+  "android": 16,
+  "checks": [
+    {
+      "case": "settings_accessibility_overlay_and_back",
+      "passed": true,
+      "detail": "DisplaySettingsActivity -> SettingsHomepageActivity"
+    },
+    {
+      "case": "wifi_on_direct_toggle",
+      "passed": true,
+      "detail": "1 -> 0"
+    },
+    {
+      "case": "wifi_on_no_settings_redirect",
+      "passed": true,
+      "detail": "  mCurrentFocus=Window{dc952a2 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "wifi_on_toggle_back",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "accessibility_display_inversion_enabled_direct_toggle",
+      "passed": true,
+      "detail": "0 -> 1"
+    },
+    {
+      "case": "accessibility_display_inversion_enabled_no_settings_redirect",
+      "passed": true,
+      "detail": "  mCurrentFocus=Window{1d15ccb u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "accessibility_display_inversion_enabled_toggle_back",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "airplane_mode_on_direct_toggle",
+      "passed": true,
+      "detail": "0 -> 1"
+    },
+    {
+      "case": "airplane_mode_on_no_settings_redirect",
+      "passed": true,
+      "detail": "  mCurrentFocus=Window{aeb8035 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "airplane_mode_on_toggle_back",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "night_direct_toggle",
+      "passed": true,
+      "detail": "1 -> 2"
+    },
+    {
+      "case": "night_no_settings_redirect",
+      "passed": true,
+      "detail": "  mCurrentFocus=Window{5af2b04 u0 io.github.minjj.oho/io.github.minjj.oho.MainActivity}"
+    },
+    {
+      "case": "night_toggle_back",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "sound_mode_0_no_redirect",
+      "passed": true,
+      "detail": "  mCurrentFocus=Window{f3e7479 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "sound_mode_0_keeps_dnd",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "sound_mode_1_no_redirect",
+      "passed": true,
+      "detail": "  mCurrentFocus=Window{f3e7479 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "sound_mode_1_keeps_dnd",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "sound_mode_2_no_redirect",
+      "passed": true,
+      "detail": "  mCurrentFocus=Window{f3e7479 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "sound_mode_2_keeps_dnd",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "sound_cycle_includes_silent",
+      "passed": true,
+      "detail": "['1', '0', '2']"
+    },
+    {
+      "case": "sound_cycle_restores_original",
+      "passed": true,
+      "detail": ""
+    }
+  ],
+  "physical_update": {
+    "serial": "T860128GB26388620671",
+    "android": 16,
+    "accessibility_handles": 6,
+    "settings_preserved": true,
+    "screen_restored_off": true
+  }
+}

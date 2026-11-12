@@ -1,0 +1,26 @@
+{
+  "frame": [
+    0,
+    592,
+    32,
+    1312
+  ],
+  "sample_y": [
+    632,
+    952,
+    1272
+  ],
+  "baseline_limit_dp": 200,
+  "baseline_app_back": [
+    0,
+    1,
+    1
+  ],
+  "trial_limit_dp": 900,
+  "trial_app_back": [
+    1,
+    1,
+    1
+  ],
+  "system_back_outside_handle": true
+}

@@ -1,0 +1,373 @@
+{
+  "device": "T860128GB26388620671",
+  "model": "iPlay80 mini Turbo / T860",
+  "android": 16,
+  "api": 36,
+  "initial_shizuku_running": false,
+  "shizuku_started_for_verification": true,
+  "shizuku_left_running": true,
+  "settings_gesture_trials": 3,
+  "underlying_activity": "com.android.settings/.Settings$DisplaySettingsActivity",
+  "checks": [
+    {
+      "case": "settings_initial_page_foreground",
+      "passed": true,
+      "detail": "com.android.settings/com.android.settings.Settings$NetworkDashboardActivity"
+    },
+    {
+      "case": "trusted_handle_windows",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "settings_back_1",
+      "passed": true,
+      "detail": {
+        "before": "com.android.settings/com.android.settings.Settings$DisplaySettingsActivity",
+        "after": "com.android.settings/com.android.settings.Settings$NetworkDashboardActivity"
+      }
+    },
+    {
+      "case": "settings_back_2",
+      "passed": true,
+      "detail": {
+        "before": "com.android.settings/com.android.settings.Settings$DisplaySettingsActivity",
+        "after": "com.android.settings/com.android.settings.Settings$NetworkDashboardActivity"
+      }
+    },
+    {
+      "case": "settings_back_3",
+      "passed": true,
+      "detail": {
+        "before": "com.android.settings/com.android.settings.Settings$DisplaySettingsActivity",
+        "after": "com.android.settings/com.android.settings.Settings$NetworkDashboardActivity"
+      }
+    },
+    {
+      "case": "panel_in_display_settings_5",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{5d92ea4 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "torch_on_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "torch_off_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "panel_in_display_settings_8",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{5d92ea4 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "panel_in_display_settings_9",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{5d92ea4 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "Wi-Fi_changed",
+      "passed": true,
+      "detail": {
+        "before": "Wifi is enabled",
+        "after": "Wifi is disabled"
+      }
+    },
+    {
+      "case": "Wi-Fi_on_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "Wi-Fi_restored",
+      "passed": true,
+      "detail": "Wifi is enabled"
+    },
+    {
+      "case": "Wi-Fi_off_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "panel_in_display_settings_14",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{5d92ea4 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "색상 반전_changed",
+      "passed": true,
+      "detail": {
+        "before": "0",
+        "after": "1"
+      }
+    },
+    {
+      "case": "색상 반전_on_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "색상 반전_restored",
+      "passed": true,
+      "detail": "0"
+    },
+    {
+      "case": "색상 반전_off_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "panel_in_display_settings_19",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{5d92ea4 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "비행기 모드_changed",
+      "passed": true,
+      "detail": {
+        "before": "1",
+        "after": "0"
+      }
+    },
+    {
+      "case": "비행기 모드_on_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "비행기 모드_restored",
+      "passed": true,
+      "detail": "1"
+    },
+    {
+      "case": "비행기 모드_off_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "panel_in_display_settings_24",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{5d92ea4 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "sound_mode_1",
+      "passed": true,
+      "detail": {
+        "before": "1",
+        "after": "0"
+      }
+    },
+    {
+      "case": "sound_mode_1_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "dnd_unchanged_1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "panel_in_display_settings_28",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{5d92ea4 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "sound_mode_2",
+      "passed": true,
+      "detail": {
+        "before": "0",
+        "after": "2"
+      }
+    },
+    {
+      "case": "sound_mode_2_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "dnd_unchanged_2",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "panel_in_display_settings_32",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{5d92ea4 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "sound_mode_3",
+      "passed": true,
+      "detail": {
+        "before": "2",
+        "after": "1"
+      }
+    },
+    {
+      "case": "sound_mode_3_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "dnd_unchanged_3",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "ringer_restored",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "panel_in_display_settings_37",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{5d92ea4 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "night_changed",
+      "passed": true,
+      "detail": {
+        "before": "2",
+        "after": "1"
+      }
+    },
+    {
+      "case": "night_changed_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "panel_in_display_settings_40",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{189e8ad u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "night_restored",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "night_restored_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "torch_camera_callback_on_and_off",
+      "passed": true,
+      "detail": {
+        "torch-off-before": 71,
+        "torch-on": 248,
+        "torch-off-after": 74
+      }
+    },
+    {
+      "case": "panel_in_display_settings_44",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{52db910 u0 io.github.minjj.oho}"
+    },
+    {
+      "case": "brightness_slider_changed",
+      "passed": true,
+      "detail": {
+        "before": "89",
+        "after": "170"
+      }
+    },
+    {
+      "case": "brightness_slider_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "brightness_restored",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "media_slider_changed",
+      "passed": true,
+      "detail": {
+        "before": 5,
+        "after": 9
+      }
+    },
+    {
+      "case": "media_slider_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "media_volume_restored_via_slider",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "auto_brightness_changed",
+      "passed": true,
+      "detail": {
+        "before": "0",
+        "after": "1"
+      }
+    },
+    {
+      "case": "auto_brightness_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "auto_brightness_restored",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "auto_rotation_changed",
+      "passed": true,
+      "detail": {
+        "before": "0",
+        "after": "1"
+      }
+    },
+    {
+      "case": "auto_rotation_same_activity",
+      "passed": true,
+      "detail": "com.android.settings/.Settings$DisplaySettingsActivity"
+    },
+    {
+      "case": "auto_rotation_restored",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "screenshot_new_file_created",
+      "passed": true,
+      "detail": {
+        "new_files": 1
+      }
+    },
+    {
+      "case": "test_screenshot_removed",
+      "passed": true
+    }
+  ],
+  "restored": {
+    "airplane_mode_on": true,
+    "accessibility_display_inversion_enabled": true,
+    "ui_night_mode": true,
+    "mode_ringer": true,
+    "zen_mode": true,
+    "accelerometer_rotation": true,
+    "user_rotation": true,
+    "screen_brightness": true,
+    "screen_brightness_mode": true,
+    "enabled_accessibility_services": true,
+    "media_volume": true,
+    "wifi_actual": true,
+    "rotation_mode": true,
+    "app_preferences": true,
+    "screen_asleep": true
+  },
+  "screenshot_verification": "Only new-file metadata checked; test screenshot deleted without reading image payload"
+}

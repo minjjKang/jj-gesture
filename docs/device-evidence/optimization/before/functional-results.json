@@ -1,0 +1,19 @@
+[
+  {
+    "case": "handles_visible",
+    "passed": true,
+    "windows": 4
+  },
+  {
+    "case": "left_handle_back",
+    "passed": true
+  },
+  {
+    "case": "outside_handle_system_back",
+    "passed": true
+  },
+  {
+    "case": "open_quick_tools",
+    "passed": false
+  }
+]

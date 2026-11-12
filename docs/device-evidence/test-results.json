@@ -1,0 +1,62 @@
+[
+  {
+    "case": "left_back_1",
+    "started_in_handle": true,
+    "returned_home": true,
+    "status": [
+      "다른 앱 위에 표시: 허용\nShizuku: 연결됨\n핸들: 사용 중\n최근 동작: 뒤로: 요청 완료 · 46ms"
+    ]
+  },
+  {
+    "case": "left_back_2",
+    "started_in_handle": true,
+    "returned_home": true,
+    "status": [
+      "다른 앱 위에 표시: 허용\nShizuku: 연결됨\n핸들: 사용 중\n최근 동작: 뒤로: 요청 완료 · 25ms"
+    ]
+  },
+  {
+    "case": "left_back_3",
+    "started_in_handle": true,
+    "returned_home": true,
+    "status": [
+      "다른 앱 위에 표시: 허용\nShizuku: 연결됨\n핸들: 사용 중\n최근 동작: 뒤로: 요청 완료 · 24ms"
+    ]
+  },
+  {
+    "case": "left_back_4",
+    "started_in_handle": true,
+    "returned_home": true,
+    "status": [
+      "다른 앱 위에 표시: 허용\nShizuku: 연결됨\n핸들: 사용 중\n최근 동작: 뒤로: 요청 완료 · 25ms"
+    ]
+  },
+  {
+    "case": "left_back_5",
+    "started_in_handle": true,
+    "returned_home": true,
+    "status": [
+      "다른 앱 위에 표시: 허용\nShizuku: 연결됨\n핸들: 사용 중\n최근 동작: 뒤로: 요청 완료 · 25ms"
+    ]
+  },
+  {
+    "case": "outside_handle_system_back",
+    "returned_home": true
+  },
+  {
+    "case": "right_back",
+    "returned_home": true
+  },
+  {
+    "case": "long_none",
+    "stayed_in_handle": true
+  },
+  {
+    "case": "diagonal_up",
+    "focus": "mCurrentFocus=Window{afa98a0 u0 com.android.launcher3/com.android.searchlauncher.SearchLauncher}"
+  },
+  {
+    "case": "diagonal_down",
+    "focus": "mCurrentFocus=Window{afa98a0 u0 com.android.launcher3/com.android.searchlauncher.SearchLauncher}"
+  }
+]

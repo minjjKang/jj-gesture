@@ -1,0 +1,22 @@
+[
+  {
+    "case": "screen_off",
+    "handle_windows": 0
+  },
+  {
+    "case": "unlock",
+    "handle_windows": 2
+  },
+  {
+    "case": "landscape",
+    "handle_windows": 2
+  },
+  {
+    "case": "stop",
+    "handle_windows": 0
+  },
+  {
+    "case": "restart",
+    "handle_windows": 2
+  }
+]

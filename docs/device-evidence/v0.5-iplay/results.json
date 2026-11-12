@@ -1,0 +1,57 @@
+{
+  "baseline": [
+    [
+      0,
+      532,
+      32,
+      1372
+    ],
+    275,
+    [
+      "null",
+      "null",
+      "null"
+    ]
+  ],
+  "extended with system Back": {
+    "frame_px": [
+      0,
+      532,
+      32,
+      1372
+    ],
+    "app_back_y": [
+      556,
+      952,
+      1348
+    ],
+    "outside_back_both_edges_y": 442,
+    "limit_dp": 960
+  },
+  "suppression": {
+    "scales": [
+      "0",
+      "0"
+    ],
+    "system_back_width_px": [
+      0,
+      0
+    ],
+    "app_back_y": [
+      556,
+      952,
+      1348
+    ]
+  },
+  "master off restores original cap and Back": 275,
+  "service stop restores raw settings": [
+    "null",
+    "null",
+    "null"
+  ],
+  "app force-stop restores raw settings": [
+    "null",
+    "null",
+    "null"
+  ]
+}

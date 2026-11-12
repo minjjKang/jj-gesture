@@ -1,0 +1,67 @@
+[
+  {
+    "screen": "action_dialog",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "action_dialog_dark",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "angles",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "animation",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "handle",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "home",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "home_dark",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "palette",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "quick_tools",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "quick_tools_dark",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "spectrum",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "tools_picker",
+    "different_pixels": 0,
+    "bbox": null
+  },
+  {
+    "screen": "tools_picker_dark",
+    "different_pixels": 0,
+    "bbox": null
+  }
+]

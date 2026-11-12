@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.MinjjGesture" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/settings_background</item>
+        <item name="android:statusBarColor">@color/settings_background</item>
+        <item name="android:navigationBarColor">@color/settings_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">@color/settings_accent</item>
+    </style>
+</resources>

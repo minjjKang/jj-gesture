@@ -1,0 +1,6 @@
+--------- beginning of main
+11-05 05:04:54.155  3666  3666 I MinjjGesture: action=BACK code=0 elapsedMs=63
+11-05 05:05:07.804  3666  3666 I MinjjGesture: action=QUICK_SETTINGS code=0 elapsedMs=102
+11-05 05:05:22.115  3666  3666 I MinjjGesture: action=BACK code=0 elapsedMs=6
+11-05 05:08:59.363  5842  5842 I MinjjGesture: action=NOTIFICATIONS code=0 elapsedMs=125
+11-05 05:09:07.020  5842  5842 I MinjjGesture: action=QUICK_SETTINGS code=0 elapsedMs=105

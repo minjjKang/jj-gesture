@@ -1,0 +1,44 @@
+{
+  "same edge after adding handle": [
+    [
+      0,
+      277,
+      32,
+      557
+    ],
+    [
+      0,
+      772,
+      36,
+      1132
+    ]
+  ],
+  "both handle centers execute Back": true,
+  "steep diagonal curve screenshot": true,
+  "haptic entries for app": 46,
+  "pair activation sync": true,
+  "pair height and position sync": [
+    [
+      0,
+      282,
+      32,
+      854
+    ],
+    [
+      1168,
+      282,
+      1200,
+      854
+    ]
+  ],
+  "original preferences restored": true,
+  "haptic playback with system feedback enabled": true,
+  "10ms adjacent ticks": [
+    500,
+    510
+  ],
+  "angle editor save and cancel": [
+    45,
+    50
+  ]
+}

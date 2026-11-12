@@ -1,0 +1,104 @@
+{
+  "device": "emulator-5560",
+  "android": 16,
+  "api": 36,
+  "checks": [
+    {
+      "case": "home_without_accessibility_or_shizuku",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{ce49d53 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}"
+    },
+    {
+      "case": "panel_closes_on_system_home",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{ce49d53 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}"
+    },
+    {
+      "case": "wifi_uses_system_panel",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{f08d249 u0 com.android.settings/com.android.settings.panel.SettingsPanelActivity}"
+    },
+    {
+      "case": "inversion_uses_system_settings",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{2c2f87 u0 com.android.settings/com.android.settings.Settings$AccessibilitySettingsActivity}"
+    },
+    {
+      "case": "airplane_uses_system_settings",
+      "passed": true,
+      "detail": "mCurrentFocus=Window{939f848 u0 com.android.settings/com.android.settings.Settings$NetworkDashboardActivity}"
+    },
+    {
+      "case": "accessibility_connected",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "back_keeps_overlay_running",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "recents_public_request",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "notifications_public_request",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "quick_settings_public_request",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "screenshot_public_request",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "overlay_survives_accessibility_disconnect",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "no_shizuku_process",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "case": "tap_relay_public",
+      "passed": true
+    },
+    {
+      "case": "back_navigates_underlying_app",
+      "passed": true
+    },
+    {
+      "case": "night_mode_public_or_settings",
+      "passed": true
+    },
+    {
+      "case": "outside_system_back",
+      "passed": true
+    },
+    {
+      "case": "no_automatic_user_service",
+      "passed": true
+    },
+    {
+      "case": "previous_app_lazy_shizuku",
+      "passed": true
+    }
+  ],
+  "restored": [
+    "gesture preferences",
+    "quick tool preferences",
+    "overlay permission",
+    "accessibility services",
+    "night mode",
+    "Shizuku server running"
+  ]
+}

@@ -1,0 +1,18 @@
+--------- beginning of main
+11-07 14:02:07.955  3536  3536 I MinjjGesture: action=BACK route=accessibility code=0 elapsedMs=3
+11-07 14:02:22.209  3536  3536 I MinjjGesture: action=BACK route=accessibility code=0 elapsedMs=1
+11-07 14:04:41.001  3536  3536 I MinjjGesture: quickTool=WIFI route=shizuku code=0
+11-07 14:04:42.398  3536  3536 I MinjjGesture: quickTool=WIFI route=shizuku code=0
+11-07 14:04:46.444  3536  3536 I MinjjGesture: quickTool=INVERSION route=shizuku code=0
+11-07 14:04:48.178  3536  3536 I MinjjGesture: quickTool=INVERSION route=shizuku code=0
+11-07 14:05:26.815  3536  3536 I MinjjGesture: quickTool=WIFI route=shizuku code=0
+11-07 14:05:28.652  3536  3536 I MinjjGesture: quickTool=WIFI route=shizuku code=0
+11-07 14:05:32.670  3536  3536 I MinjjGesture: quickTool=INVERSION route=shizuku code=0
+11-07 14:05:34.392  3536  3536 I MinjjGesture: quickTool=INVERSION route=shizuku code=0
+11-07 14:05:38.512  3536  3536 I MinjjGesture: quickTool=AIRPLANE route=shizuku code=0
+11-07 14:05:40.244  3536  3536 I MinjjGesture: quickTool=AIRPLANE route=shizuku code=0
+11-07 14:05:44.810  3536  3536 I MinjjGesture: quickTool=NIGHT route=shizuku code=0
+11-07 14:05:49.598  3536  3536 I MinjjGesture: quickTool=NIGHT route=shizuku code=0
+11-07 14:05:53.947  3536  3536 I MinjjGesture: soundMode=1 route=android code=0
+11-07 14:05:55.206  3536  3536 I MinjjGesture: soundMode=0 route=shizuku code=0
+11-07 14:05:56.485  3536  3536 I MinjjGesture: soundMode=2 route=shizuku code=0

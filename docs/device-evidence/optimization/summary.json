@@ -1,0 +1,39 @@
+{
+  "android": "16",
+  "api": 36,
+  "serial": "emulator-5560",
+  "jvm_tests": [
+    {
+      "suite": "io.github.minjj.oho.gesture.EdgeExclusionTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "suite": "io.github.minjj.oho.gesture.GestureEngineTest",
+      "tests": 16,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "suite": "io.github.minjj.oho.gesture.TapDetectorTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0
+    }
+  ],
+  "lint_errors": 0,
+  "lint_warnings": 10,
+  "equivalent_gesture_samples": 640000,
+  "distinct_gesture_objects_for_10000_unchanged_previews": {
+    "before": 10000,
+    "after": 1
+  },
+  "screen_count": 13,
+  "app_screen_different_pixels": 0,
+  "home_view_nodes": {
+    "before": 55,
+    "after": 50
+  },
+  "live_quick_tools_actions": "not verified: invocation not reproduced with baseline or updated APK"
+}

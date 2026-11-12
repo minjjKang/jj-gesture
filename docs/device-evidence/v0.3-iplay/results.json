@@ -1,0 +1,47 @@
+{
+  "left and right Back": [
+    [
+      0,
+      772,
+      36,
+      1132
+    ],
+    [
+      1164,
+      772,
+      1200,
+      1132
+    ]
+  ],
+  "multiple left handles": [
+    [
+      61,
+      277,
+      93,
+      557
+    ],
+    [
+      61,
+      772,
+      97,
+      1132
+    ]
+  ],
+  "curve and quick tools": "visible",
+  "media volume": [
+    5,
+    12
+  ],
+  "close with Back": true,
+  "NOTIFICATIONS": "NotificationShade",
+  "QUICK_SETTINGS": "NotificationShade",
+  "full height frame": [
+    61,
+    48,
+    97,
+    1856
+  ],
+  "app Back at bottom of full-height handle": true,
+  "system Back at physical edge": true,
+  "test configuration restored": true
+}

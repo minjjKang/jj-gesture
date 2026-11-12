@@ -1,0 +1,41 @@
+{
+  "edge_mode_app_back_center_top_bottom": [
+    1,
+    0,
+    0
+  ],
+  "full_range_app_back_top_center_bottom": [
+    1,
+    1,
+    1
+  ],
+  "window_before": [
+    [
+      0,
+      289,
+      32,
+      489
+    ],
+    [
+      0,
+      592,
+      32,
+      1312
+    ]
+  ],
+  "window_after": [
+    [
+      0,
+      289,
+      32,
+      489
+    ],
+    [
+      61,
+      592,
+      93,
+      1312
+    ]
+  ],
+  "native_back_at_physical_edge": true
+}

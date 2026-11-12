@@ -1,0 +1,20 @@
+{
+  "control_back": "mCurrentFocus=Window{326479b u0 com.samsung.android.honeyboard/com.samsung.android.honeyboard.settings.common.HoneyBoardSettingsActivity}",
+  "swipes": [
+    {
+      "x": 3,
+      "y": 470,
+      "after": "mCurrentFocus=Window{11f37b6 u0 com.sec.android.app.launcher/com.sec.android.app.launcher.activities.LauncherActivity}"
+    },
+    {
+      "x": 3,
+      "y": 1400,
+      "after": "mCurrentFocus=Window{11f37b6 u0 com.sec.android.app.launcher/com.sec.android.app.launcher.activities.LauncherActivity}"
+    },
+    {
+      "x": 3,
+      "y": 2300,
+      "after": "mCurrentFocus=Window{11f37b6 u0 com.sec.android.app.launcher/com.sec.android.app.launcher.activities.LauncherActivity}"
+    }
+  ]
+}
