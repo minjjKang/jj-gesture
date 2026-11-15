@@ -164,15 +164,16 @@ class OverlayService : Service() {
     @Suppress("DEPRECATION") // Receive system dismissal requests; never send this protected broadcast.
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            main.removeCallbacks(checkWake)
-            wakeKeyguardLocked = null
             when (intent?.action) {
                 Intent.ACTION_CLOSE_SYSTEM_DIALOGS -> closeQuickTools(animate = false)
                 Intent.ACTION_SCREEN_OFF -> {
+                    main.removeCallbacks(checkWake)
                     screenOff = true
                     refreshHandles()
                 }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    main.removeCallbacks(checkWake)
+                    wakeKeyguardLocked = null
                     screenOff = false
                     // Power and keyguard state can lag behind the corresponding broadcasts.
                     fastWakeCheckUntil = SystemClock.uptimeMillis() + FAST_WAKE_CHECK_DURATION_MS
@@ -275,19 +276,24 @@ class OverlayService : Service() {
         }
         val hasHandles = Side.entries.any { side -> settings.handles(side).any(settings::enabled) }
         val metrics = windows.currentWindowMetrics
-        // Keep the standard system Back area on the lock screen.
-        val extended = canDisplay && hasHandles && settings.extendedEdgeMode && !keyguard.isKeyguardLocked
+        // Keep the exclusion budget ready across sleep so handles can claim their full area at wake.
+        val extended = hasHandles && settings.extendedEdgeMode
+        val suppressBack = extended && settings.suppressSystemBack && canDisplay && !keyguard.isKeyguardLocked
         if (extended && ShizukuBridge.authorized()) bridge.connect()
         val maxPixels = maxOf(metrics.bounds.width(), metrics.bounds.height())
         val limit = if (extended) {
             kotlin.math.ceil(maxPixels / resources.displayMetrics.density).toInt().coerceIn(200, 8192)
         } else 0
-        val request = remote?.let { EdgeRequest(it, limit, extended && settings.suppressSystemBack) }
+        val request = remote?.let { EdgeRequest(it, limit, suppressBack) }
         if (request == null) appliedEdgeLimit = null
         if (request != null && edgeRequest != request) {
-            val wasExtended = edgeRequest?.limitDp?.let { it > 0 } == true
+            val previous = edgeRequest
+            val wasExtended = previous != null && previous.limitDp > 0
             edgeRequest = request
-            appliedEdgeLimit = null
+            // Back suppression outside the handles can change independently of the exclusion budget.
+            if (previous == null || previous.remote != request.remote || previous.limitDp != request.limitDp) {
+                appliedEdgeLimit = null
+            }
             worker.execute {
                 if (destroyed) return@execute
                 val applied = runCatching { request.remote.configureEdgeMode(edgeOwner, limit, request.suppressBack) }
@@ -335,8 +341,13 @@ class OverlayService : Service() {
             val heights = normalHeights.mapIndexed { index, height ->
                 minOf(height, visibleBottom - tops[index]).coerceAtLeast(0)
             }
-            val requestedHeights = heights.map { if (safeInset < backInset) it else 0 }
-            val exclusions = if (edgeMode) requestedHeights else allocateEdgeExclusion(requestedHeights, dp(200))
+            // Publish full handle exclusions even when the current Back inset is zero. The inset
+            // can change before the next layout when SystemUI restores or suppresses Back.
+            val exclusions = when {
+                edgeMode -> heights
+                safeInset < backInset -> allocateEdgeExclusion(heights, dp(200))
+                else -> List(heights.size) { 0 }
+            }
             for ((index, id) in active.withIndex()) {
                 val height = heights[index]
                 try {
