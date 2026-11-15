@@ -4,11 +4,12 @@ import android.content.Context
 import android.media.AudioManager
 import android.provider.Settings
 import android.widget.Toast
+import io.github.minjj.oho.gesture.SlideSensitivity
 import kotlin.math.roundToInt
 
 private const val SLIDE_RANGE_DP = 150f
 
-internal fun Context.beginSlideAdjustment(action: SlideAction, onLevel: (Int) -> Unit): ((Float) -> Unit)? {
+internal fun Context.beginSlideAdjustment(action: SlideAction, onLevel: (Int) -> Unit): ((Float, Long) -> Unit)? {
     fun showError() {
         Toast.makeText(this, getString(R.string.quick_tools_change_error, getString(action.label)),
             Toast.LENGTH_SHORT).show()
@@ -48,10 +49,10 @@ internal fun Context.beginSlideAdjustment(action: SlideAction, onLevel: (Int) ->
 
 private fun slideLevel(
     range: IntRange, initial: Int, onLevel: (Int) -> Unit, onError: () -> Unit, setLevel: (Int) -> Int?
-): (Float) -> Unit {
+): (Float, Long) -> Unit {
     var applied = initial.coerceIn(range)
     var target = applied.toFloat()
-    var previousDistance = 0f
+    val sensitivity = SlideSensitivity()
     var failed = false
     val unitsPerDp = (range.last - range.first) / SLIDE_RANGE_DP
     fun publish() {
@@ -59,10 +60,9 @@ private fun slideLevel(
         onLevel(percent)
     }
     publish()
-    return { distance ->
-        target = (target + (distance - previousDistance) * unitsPerDp)
+    return { distance, time ->
+        target = (target + sensitivity.move(distance, time) * unitsPerDp)
             .coerceIn(range.first.toFloat(), range.last.toFloat())
-        previousDistance = distance
         val level = target.roundToInt()
         if (!failed && level != applied) {
             val actual = runCatching { setLevel(level) }.getOrNull()

@@ -28,7 +28,7 @@ class HandleView(
     private val feedback: (HandleView, CurveFrame?) -> Unit,
     private val relayTap: (HandleView, Float, Float, MotionEvent) -> Unit,
     private val beginSwipe: (HandleView, startX: Float, startY: Float) -> Boolean,
-    private val beginSlide: (HandleView, SlideAction, startX: Float, startY: Float) -> ((Float) -> Unit)?,
+    private val beginSlide: (HandleView, SlideAction, startX: Float, startY: Float) -> ((Float, Long) -> Unit)?,
     private val execute: (HandleView, Gesture, startX: Float, startY: Float, dismissedPanel: Boolean) -> Unit
 ) : View(context) {
     private val instantLongGesture = settings.instantLongGesture
@@ -56,7 +56,7 @@ class HandleView(
     private var pointer = -1
     private var swipeStarted = false
     private var dismissedPanel = false
-    private var adjustSlide: ((Float) -> Unit)? = null
+    private var adjustSlide: ((Float, Long) -> Unit)? = null
     private var hapticGesture: Gesture? = null
     private var recognitionHapticPlayed = false
     private val checkHold = Runnable {
@@ -133,7 +133,7 @@ class HandleView(
                 startSwipe()
                 adjustSlide = beginSlide(this, slideAction, startX * density, startY * density)
             }
-            adjustSlide?.invoke(distance)
+            adjustSlide?.invoke(distance, time)
         }
         return next
     }

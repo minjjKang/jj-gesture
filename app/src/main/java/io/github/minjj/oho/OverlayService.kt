@@ -405,7 +405,7 @@ class OverlayService : Service() {
 
     private fun beginHandleSlide(
         handle: HandleView, action: SlideAction, startX: Float, startY: Float
-    ): ((Float) -> Unit)? {
+    ): ((Float, Long) -> Unit)? {
         if (reservesSystemBack(handle, startX, startY)) return null
         return beginSlideAdjustment(action) { percent ->
             showSlideFeedback(handle, action, percent)
