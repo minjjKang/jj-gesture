@@ -9,7 +9,20 @@ import kotlin.math.roundToInt
 
 private const val SLIDE_RANGE_DP = 150f
 
-internal fun Context.beginSlideAdjustment(action: SlideAction, onLevel: (Int) -> Unit): ((Float, Long) -> Unit)? {
+class SlideSession(
+    private val onMove: (Float, Long, Boolean) -> Unit,
+    private val onFinish: () -> Unit = {}
+) {
+    fun move(distance: Float, time: Long, flush: Boolean = true) = onMove(distance, time, flush)
+    fun finish() = onFinish()
+}
+
+internal fun Context.beginSlideAdjustment(
+    action: SlideAction,
+    displayId: Int,
+    brightness: BrightnessControl,
+    onLevel: (Int) -> Unit
+): SlideSession? {
     fun showError() {
         Toast.makeText(this, getString(R.string.quick_tools_change_error, getString(action.label)),
             Toast.LENGTH_SHORT).show()
@@ -23,11 +36,26 @@ internal fun Context.beginSlideAdjustment(action: SlideAction, onLevel: (Int) ->
                     Toast.makeText(this, R.string.connection_write_settings, Toast.LENGTH_SHORT).show()
                     return null
                 }
-                val resolver = contentResolver
-                val key = Settings.System.SCREEN_BRIGHTNESS
-                val current = Settings.System.getInt(resolver, key)
-                slideLevel(1..255, current, onLevel, ::showError) { value ->
-                    if (Settings.System.putInt(resolver, key, value)) value else null
+                val current = brightness.currentBrightness(displayId) ?: error("Brightness unavailable")
+                var dirty = false
+                var finished = false
+                var latest = current.coerceIn(1..255)
+                slideLevel(
+                    range = 1..255,
+                    initial = latest,
+                    onLevel = onLevel,
+                    onError = ::showError,
+                    onFinish = {
+                        if (dirty && !finished) {
+                            finished = true
+                            brightness.commit(displayId, latest) { ok -> if (!ok) showError() }
+                        }
+                    }
+                ) { value ->
+                    latest = value
+                    dirty = true
+                    brightness.preview(displayId, value)
+                    value
                 }
             }
             SlideAction.MEDIA_VOLUME -> {
@@ -48,8 +76,13 @@ internal fun Context.beginSlideAdjustment(action: SlideAction, onLevel: (Int) ->
 }
 
 private fun slideLevel(
-    range: IntRange, initial: Int, onLevel: (Int) -> Unit, onError: () -> Unit, setLevel: (Int) -> Int?
-): (Float, Long) -> Unit {
+    range: IntRange,
+    initial: Int,
+    onLevel: (Int) -> Unit,
+    onError: () -> Unit,
+    onFinish: () -> Unit = {},
+    setLevel: (Int) -> Int?
+): SlideSession {
     var applied = initial.coerceIn(range)
     var target = applied.toFloat()
     val sensitivity = SlideSensitivity()
@@ -60,20 +93,24 @@ private fun slideLevel(
         onLevel(percent)
     }
     publish()
-    return { distance, time ->
-        target = (target + sensitivity.move(distance, time) * unitsPerDp)
-            .coerceIn(range.first.toFloat(), range.last.toFloat())
-        val level = target.roundToInt()
-        if (!failed && level != applied) {
-            val actual = runCatching { setLevel(level) }.getOrNull()
-            if (actual != null) {
-                applied = actual.coerceIn(range)
-                if (applied != level) target = applied.toFloat()
-                publish()
-            } else {
-                failed = true
-                onError()
+    return SlideSession(
+        onMove = { distance, time, flush ->
+            target = (target + sensitivity.move(distance, time) * unitsPerDp)
+                .coerceIn(range.first.toFloat(), range.last.toFloat())
+            if (!flush) return@SlideSession
+            val level = target.roundToInt()
+            if (!failed && level != applied) {
+                val actual = runCatching { setLevel(level) }.getOrNull()
+                if (actual != null) {
+                    applied = actual.coerceIn(range)
+                    if (applied != level) target = applied.toFloat()
+                    publish()
+                } else {
+                    failed = true
+                    onError()
+                }
             }
-        }
-    }
+        },
+        onFinish = onFinish
+    )
 }

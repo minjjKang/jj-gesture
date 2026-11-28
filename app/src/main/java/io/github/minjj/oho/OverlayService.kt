@@ -121,6 +121,8 @@ class OverlayService : Service() {
     private var soundModeRequest: SoundModeRequest? = null
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
+    private val brightnessWorker = Executors.newSingleThreadExecutor()
+    private lateinit var brightnessControl: BrightnessControl
     private var tapRelayInProgress = false
     private var tapRelayGeneration = 0
     private val busy = AtomicBoolean(false)
@@ -209,6 +211,13 @@ class OverlayService : Service() {
         keyguard = getSystemService(KeyguardManager::class.java)
         bridge = ShizukuBridge(this) { main.post { if (!destroyed) refreshHandles(rebuild = false) } }
         bridge.start()
+        brightnessControl = BrightnessControl(
+            context = this,
+            remote = { bridge.remote },
+            connectRemote = { main.post { if (!destroyed && ShizukuBridge.authorized()) bridge.connect() } },
+            executor = brightnessWorker,
+            postMain = { main.post(it) }
+        )
         settings.prefs.registerOnSharedPreferenceChangeListener(preferenceListener)
         registerScreenReceiver()
         instance = this
@@ -405,9 +414,10 @@ class OverlayService : Service() {
 
     private fun beginHandleSlide(
         handle: HandleView, action: SlideAction, startX: Float, startY: Float
-    ): ((Float, Long) -> Unit)? {
+    ): SlideSession? {
         if (reservesSystemBack(handle, startX, startY)) return null
-        return beginSlideAdjustment(action) { percent ->
+        val displayId = handle.display?.displayId ?: Display.DEFAULT_DISPLAY
+        return beginSlideAdjustment(action, displayId, brightnessControl) { percent ->
             showSlideFeedback(handle, action, percent)
         }?.also { handle.performActionHaptic() }
     }
@@ -757,11 +767,15 @@ class OverlayService : Service() {
         val panelWidth = layout.width(config.widthDp)
         val anchor = startY.toInt() - metrics.bounds.top
         fun panelTop(height: Int) = (anchor - height / 2).coerceIn(layout.top, maxOf(layout.top, layout.bottom - height))
+        val displayId = handle.display?.displayId ?: Display.DEFAULT_DISPLAY
         val actions = QuickToolsView.Actions(
             close = { closeQuickTools() },
             openWriteAccess = ::openWriteAccess,
             setSoundMode = ::setQuickToolsSoundMode,
-            execute = ::executeQuickTool
+            execute = ::executeQuickTool,
+            readBrightness = { brightnessControl.currentBrightness(displayId) },
+            previewBrightness = { brightnessControl.preview(displayId, it) },
+            commitBrightness = { value, settled -> brightnessControl.commit(displayId, value, settled) }
         )
         val view = QuickToolsView(this, config, layout, actions, sharedTorch = torch)
         view.measure(View.MeasureSpec.makeMeasureSpec(panelWidth, View.MeasureSpec.EXACTLY),
@@ -1022,6 +1036,8 @@ class OverlayService : Service() {
         destroyed = true; running = false
         soundModeRequest = null
         removeHandles()
+        brightnessControl.close()
+        brightnessWorker.shutdown()
         torch.stop()
         if (receiverRegistered) unregisterReceiver(receiver)
         settings.prefs.unregisterOnSharedPreferenceChangeListener(preferenceListener)

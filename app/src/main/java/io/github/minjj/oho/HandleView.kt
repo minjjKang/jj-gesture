@@ -28,7 +28,7 @@ class HandleView(
     private val feedback: (HandleView, CurveFrame?) -> Unit,
     private val relayTap: (HandleView, Float, Float, MotionEvent) -> Unit,
     private val beginSwipe: (HandleView, startX: Float, startY: Float) -> Boolean,
-    private val beginSlide: (HandleView, SlideAction, startX: Float, startY: Float) -> ((Float, Long) -> Unit)?,
+    private val beginSlide: (HandleView, SlideAction, startX: Float, startY: Float) -> SlideSession?,
     private val execute: (HandleView, Gesture, startX: Float, startY: Float, dismissedPanel: Boolean) -> Unit
 ) : View(context) {
     private val instantLongGesture = settings.instantLongGesture
@@ -56,7 +56,7 @@ class HandleView(
     private var pointer = -1
     private var swipeStarted = false
     private var dismissedPanel = false
-    private var adjustSlide: ((Float, Long) -> Unit)? = null
+    private var adjustSlide: SlideSession? = null
     private var hapticGesture: Gesture? = null
     private var recognitionHapticPlayed = false
     private val checkHold = Runnable {
@@ -105,8 +105,8 @@ class HandleView(
             feedback(this, null)
         }
     }
-    private fun trackGesture(time: Long) {
-        val next = moveGesture(time)
+    private fun trackGesture(time: Long, flushSlide: Boolean = true) {
+        val next = moveGesture(time, flushSlide)
         if (inwardPull() > 8f || next != null) startSwipe()
         if (settings.fastVibration && next != null && next != hapticGesture &&
             settings.action(id, next) != Action.NONE) {
@@ -125,7 +125,7 @@ class HandleView(
             postDelayed(checkHold, (deadline - SystemClock.uptimeMillis()).coerceAtLeast(0))
         }
     }
-    private fun moveGesture(time: Long): Gesture? {
+    private fun moveGesture(time: Long, flushSlide: Boolean = true): Gesture? {
         val wasSliding = engine.slideDistance != null
         val next = engine.move(x, y, time)
         engine.slideDistance?.let { distance ->
@@ -133,7 +133,7 @@ class HandleView(
                 startSwipe()
                 adjustSlide = beginSlide(this, slideAction, startX * density, startY * density)
             }
-            adjustSlide?.invoke(distance, time)
+            adjustSlide?.move(distance, time, flushSlide)
         }
         return next
     }
@@ -182,13 +182,13 @@ class HandleView(
                     if (slideAction != SlideAction.NONE) {
                         x = historicalX / density
                         y = historicalY / density
-                        trackGesture(event.getHistoricalEventTime(i))
+                        trackGesture(event.getHistoricalEventTime(i), flushSlide = false)
                         if (pointer < 0) return true
                     }
                 }
                 x = event.rawX / density; y = event.rawY / density
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
-                    val result = moveGesture(event.eventTime)
+                    val result = moveGesture(event.eventTime, flushSlide = true)
                     val tap = tapDetector.up(event.rawX, event.rawY, event.eventTime) &&
                         !dismissedPanel && engine.slideDistance == null
                     finishGesture(result)
@@ -198,7 +198,7 @@ class HandleView(
                     performClick()
                 } else {
                     tapDetector.move(event.rawX, event.rawY)
-                    trackGesture(event.eventTime)
+                    trackGesture(event.eventTime, flushSlide = true)
                 }
             }
         }
@@ -209,7 +209,9 @@ class HandleView(
         pointer = -1
         swipeStarted = false
         dismissedPanel = false
+        val session = adjustSlide
         adjustSlide = null
+        session?.finish()
         engine.cancel()
         tapDetector.cancel()
         removeCallbacks(checkHold)

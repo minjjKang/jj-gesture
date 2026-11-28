@@ -17,7 +17,10 @@ internal class QuickToolsControls(
     private val openWriteAccess: () -> Unit,
     private val setSoundMode: (Int, () -> Unit) -> Boolean,
     sharedTorch: TorchControl?,
-    private val onState: (State) -> Unit
+    private val onState: (State) -> Unit,
+    private val readBrightness: (() -> Int?)? = null,
+    private val previewBrightness: ((Int) -> Unit)? = null,
+    private val commitBrightness: ((Int, (Boolean) -> Unit) -> Unit)? = null
 ) {
     data class Status(val label: Int = 0, val checked: Boolean? = null, val enabled: Boolean = true)
     data class Level(val min: Int, val max: Int, val value: Int, val status: Status = Status())
@@ -52,6 +55,8 @@ internal class QuickToolsControls(
         context.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_LIGHT) != null
     private var lastState: State? = null
     private var pendingSoundMode: SoundMode? = null
+    private var previewingBrightness: Int? = null
+    private var pendingBrightness: Int? = null
     private var started = false
     private val refresh = object : Runnable {
         override fun run() {
@@ -74,6 +79,12 @@ internal class QuickToolsControls(
 
     fun stop() {
         if (!started) return
+        val finalBrightness = previewingBrightness
+        previewingBrightness = null
+        pendingBrightness = null
+        if (finalBrightness != null && Settings.System.canWrite(context)) {
+            commitBrightness?.invoke(finalBrightness) {}
+        }
         started = false
         handler.removeCallbacksAndMessages(null)
         if (QuickTool.FLASHLIGHT in config.tools) {
@@ -85,8 +96,39 @@ internal class QuickToolsControls(
 
     fun refreshState() = publish(force = true)
 
-    fun setBrightness(value: Int) {
-        writeSetting(Settings.System.SCREEN_BRIGHTNESS, value, R.string.quick_tools_brightness)
+    fun previewBrightness(value: Int) {
+        if (!Settings.System.canWrite(context)) {
+            openWriteAccess()
+            return
+        }
+        previewingBrightness = value
+        pendingBrightness = value
+        val preview = previewBrightness
+        if (preview != null) {
+            preview(value)
+        } else {
+            writeSetting(Settings.System.SCREEN_BRIGHTNESS, value, R.string.quick_tools_brightness)
+        }
+    }
+
+    fun commitBrightness(value: Int) {
+        if (!Settings.System.canWrite(context)) {
+            openWriteAccess()
+            return
+        }
+        previewingBrightness = null
+        pendingBrightness = value
+        val commit = commitBrightness
+        if (commit != null) {
+            commit(value) { ok ->
+                if (!ok && started) changeError(R.string.quick_tools_brightness)
+                if (pendingBrightness == value) pendingBrightness = null
+                if (started) publish(force = true)
+            }
+        } else {
+            pendingBrightness = null
+            writeSetting(Settings.System.SCREEN_BRIGHTNESS, value, R.string.quick_tools_brightness)
+        }
     }
 
     fun toggleAutoBrightness() {
@@ -165,7 +207,9 @@ internal class QuickToolsControls(
     private fun publish(force: Boolean = false) {
         if (!started) return
         val canWrite = (config.brightness || rotationVisible) && Settings.System.canWrite(context)
-        val brightness = if (config.brightness) setting(Settings.System.SCREEN_BRIGHTNESS) else null
+        val brightness = if (config.brightness) {
+            pendingBrightness ?: readBrightness?.invoke() ?: setting(Settings.System.SCREEN_BRIGHTNESS)
+        } else null
         val brightnessMode = if (config.brightness) setting(Settings.System.SCREEN_BRIGHTNESS_MODE) else null
         val isAuto = brightnessMode == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
         val rotation = if (rotationVisible) setting(Settings.System.ACCELEROMETER_ROTATION) else null

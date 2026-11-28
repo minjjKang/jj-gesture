@@ -40,7 +40,10 @@ internal class QuickToolsView(
         val close: () -> Unit,
         val openWriteAccess: () -> Unit,
         val setSoundMode: (Int, () -> Unit) -> Boolean,
-        val execute: (QuickTool) -> Unit
+        val execute: (QuickTool) -> Unit,
+        val readBrightness: () -> Int?,
+        val previewBrightness: (Int) -> Unit,
+        val commitBrightness: (Int, (Boolean) -> Unit) -> Unit
     )
 
     class Editing(
@@ -65,7 +68,8 @@ internal class QuickToolsView(
     var isClosing = false
         private set
     private val controls = QuickToolsControls(context, config, actions?.openWriteAccess ?: {},
-        actions?.setSoundMode ?: { _, _ -> false }, sharedTorch, ::showState)
+        actions?.setSoundMode ?: { _, _ -> false }, sharedTorch, ::showState,
+        actions?.readBrightness, actions?.previewBrightness, actions?.commitBrightness)
     private val tiles = mutableMapOf<QuickTool, ControlButton>()
     private var brightness: Slider? = null
     private var volume: Slider? = null
@@ -107,16 +111,20 @@ internal class QuickToolsView(
             val button = sliderButton(R.string.quick_tools_auto_brightness, R.drawable.ic_qt_brightness,
                 controls::toggleAutoBrightness)
             autoBrightness = button
-            brightness = slider(content, R.string.quick_tools_brightness, button, 0, 0, trackEndInset, 1, 255, 130) {
-                controls.setBrightness(it)
-            }
+            brightness = slider(content, R.string.quick_tools_brightness, button, 0, 0, trackEndInset, 1, 255, 130,
+                onChange = { value, dragging ->
+                    if (dragging) controls.previewBrightness(value) else controls.commitBrightness(value)
+                },
+                onStop = { value -> controls.commitBrightness(value) }
+            )
         }
         if (config.volume) {
             val button = sliderButton(R.string.quick_tools_ringer_mode, R.drawable.ic_qt_volume, controls::cycleSoundMode)
             soundMode = button
-            volume = slider(content, R.string.quick_tools_volume, button, 0, 0, trackEndInset, 0, 15, 8) {
-                controls.setVolume(it)
-            }
+            volume = slider(content, R.string.quick_tools_volume, button, 0, 0, trackEndInset, 0, 15, 8,
+                onChange = { value, _ -> controls.setVolume(value) },
+                onStop = { controls.refreshState() }
+            )
         }
         val toolCount = config.tools.size
         val slotCount = toolCount + if (editing != null) 1 else 0
@@ -285,7 +293,8 @@ internal class QuickToolsView(
         min: Int,
         max: Int,
         sample: Int,
-        write: (Int) -> Unit
+        onChange: (Int, Boolean) -> Unit,
+        onStop: (Int) -> Unit
     ): Slider {
         val isBrightness = title == R.string.quick_tools_brightness
         val trackRadius = SLIDER_TRACK_HEIGHT_DP / 2
@@ -338,11 +347,11 @@ internal class QuickToolsView(
             if (actions != null) bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(bar: SeekBar) { slider.dragging = true }
                 override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                    if (fromUser) write(progress)
+                    if (fromUser) onChange(progress, slider.dragging)
                 }
                 override fun onStopTrackingTouch(bar: SeekBar) {
                     slider.dragging = false
-                    controls.refreshState()
+                    onStop(bar.progress)
                 }
             })
         }

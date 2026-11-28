@@ -8,6 +8,7 @@ import android.provider.Settings
 import android.os.SystemClock
 import android.os.IBinder
 import android.util.Log
+import android.view.Display
 import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.KeyCharacterMap
@@ -19,11 +20,37 @@ class InputUserService : IInputBridge.Stub() {
         KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_ALL_APPS, KeyEvent.KEYCODE_FORWARD
     )
     private val edgePolicy = SystemEdgePolicy().also { it.recover() }
+    private val brightnessLock = Any()
+    private var temporaryBrightnessDisplayId: Int? = null
     private val audioService by lazy {
         val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
             .invoke(null, "audio") as IBinder
         Class.forName("android.media.IAudioService\$Stub").getMethod("asInterface", IBinder::class.java)
             .invoke(null, binder)
+    }
+    private val displayService by lazy {
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
+            .invoke(null, "display") as IBinder
+        Class.forName("android.hardware.display.IDisplayManager\$Stub").getMethod("asInterface", IBinder::class.java)
+            .invoke(null, binder)
+    }
+    private val setTemporaryBrightnessApi by lazy {
+        val api = Class.forName("android.hardware.display.IDisplayManager")
+        runCatching { api.getMethod("setTemporaryBrightness", Int::class.javaPrimitiveType, Float::class.javaPrimitiveType) }
+            .getOrNull()
+            ?: api.getMethod("setTemporaryBrightness", Float::class.javaPrimitiveType)
+    }
+    private val setBrightnessApi by lazy {
+        runCatching {
+            Class.forName("android.hardware.display.IDisplayManager")
+                .getMethod("setBrightness", Int::class.javaPrimitiveType, Float::class.javaPrimitiveType)
+        }.getOrNull()
+    }
+    private val brightnessIntToFloatApi by lazy {
+        runCatching {
+            Class.forName("com.android.internal.display.BrightnessSynchronizer")
+                .getMethod("brightnessIntToFloat", Int::class.javaPrimitiveType)
+        }.getOrNull()
     }
     override fun configureEdgeMode(owner: IBinder, limitDp: Int, suppressBack: Boolean): Int =
         edgePolicy.configure(owner, limitDp, suppressBack)
@@ -117,6 +144,53 @@ class InputUserService : IInputBridge.Stub() {
         }.onFailure { Log.w("MinjjGesture", "System ringer mode unavailable", it) }.getOrDefault(false)
     }
 
+    override fun setTemporaryBrightness(displayId: Int, value: Int): Boolean {
+        if (displayId < 0 || (value != -1 && value !in 1..255)) return false
+        return synchronized(brightnessLock) {
+            runCatching {
+                val brightness = if (value == -1) Float.NaN else brightnessToFloat(value)
+                invokeSetTemporaryBrightness(displayId, brightness)
+                temporaryBrightnessDisplayId = if (value == -1) null else displayId
+                true
+            }.onFailure {
+                Log.w("MinjjGesture", "Temporary brightness unavailable", it)
+            }.getOrDefault(false)
+        }
+    }
+
+    override fun commitBrightness(displayId: Int, value: Int): Boolean {
+        if (displayId < 0 || value !in 1..255) return false
+        return synchronized(brightnessLock) {
+            val setter = setBrightnessApi ?: return@synchronized false
+            runCatching {
+                val floatVal = brightnessToFloat(value)
+                runCatching { invokeSetTemporaryBrightness(displayId, floatVal) }
+                setter.invoke(displayService, displayId, floatVal)
+                runCatching { invokeSetTemporaryBrightness(displayId, Float.NaN) }
+                temporaryBrightnessDisplayId = null
+                true
+            }.onFailure {
+                Log.w("MinjjGesture", "Display brightness commit unavailable", it)
+            }.getOrDefault(false)
+        }
+    }
+
+    private fun brightnessToFloat(value: Int): Float {
+        val converted = runCatching { brightnessIntToFloatApi?.invoke(null, value) as? Float }.getOrNull()
+        if (converted != null && converted.isFinite() && converted in 0f..1f) return converted
+        return (value - 1).coerceIn(0, 254) / 254f
+    }
+
+    private fun invokeSetTemporaryBrightness(displayId: Int, brightness: Float) {
+        val method = setTemporaryBrightnessApi
+        if (method.parameterCount == 2) {
+            method.invoke(displayService, displayId, brightness)
+        } else {
+            check(displayId == Display.DEFAULT_DISPLAY) { "Display $displayId is not supported on this API level" }
+            method.invoke(displayService, brightness)
+        }
+    }
+
     private fun runCommand(vararg args: String): Int = try {
         val process = ProcessBuilder(*args)
             .redirectOutput(ProcessBuilder.Redirect.to(java.io.File("/dev/null")))
@@ -130,7 +204,16 @@ class InputUserService : IInputBridge.Stub() {
     } catch (_: Exception) {
         -1
     }
-    override fun destroy() { edgePolicy.recover(); exitProcess(0) }
+    override fun destroy() {
+        synchronized(brightnessLock) {
+            temporaryBrightnessDisplayId?.let { id ->
+                runCatching { invokeSetTemporaryBrightness(id, Float.NaN) }
+                temporaryBrightnessDisplayId = null
+            }
+        }
+        edgePolicy.recover()
+        exitProcess(0)
+    }
 
     private companion object {
         const val NIAGARA_PACKAGE = "bitpit.launcher"

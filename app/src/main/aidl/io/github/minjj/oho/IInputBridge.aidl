@@ -8,5 +8,7 @@ interface IInputBridge {
     int setQuickToolsToggle(int toggleId, boolean enabled) = 7;
     boolean setQuickToolsSoundMode(int mode) = 9;
     int executeAfterWindowChange(int keyCode) = 10;
+    boolean setTemporaryBrightness(int displayId, int value) = 11;
+    boolean commitBrightness(int displayId, int value) = 12;
     void destroy() = 16777114;
 }
