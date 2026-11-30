@@ -638,20 +638,33 @@ class OverlayService : Service() {
                 requestAccessibilityAction(action, panelWasOpen)
             Action.MENU -> if (Build.VERSION.SDK_INT >= 36) requestAccessibilityAction(action, panelWasOpen) else {
                 val key = checkNotNull(action.keyCode)
-                requestAction(action) { if (panelWasOpen) it.executeAfterWindowChange(key) else it.execute(key) }
+                requestAction(
+                    action,
+                    direct = { ShizukuDirectControl.injectKey(key, syncInputWindows = panelWasOpen) }
+                ) { if (panelWasOpen) it.executeAfterWindowChange(key) else it.execute(key) }
             }
             Action.PREVIOUS_APP -> {
                 val displayId = windows.defaultDisplay.displayId
-                requestAction(action) { it.switchToPreviousApp(displayId) }
+                requestAction(
+                    action,
+                    direct = { PreviousApp.switchDirect(displayId) }
+                ) { it.switchToPreviousApp(displayId) }
             }
             Action.ROTATE_RIGHT -> {
                 val display = windows.defaultDisplay
                 val step = rotationStep(display.rotation)
-                requestAction(action, step.label) { it.rotateDisplay(display.displayId, step.target) }
+                requestAction(
+                    action,
+                    step.label,
+                    direct = { if (ShizukuWindowRotation.rotateDisplay(display.displayId, step.target)) 0 else null }
+                ) { it.rotateDisplay(display.displayId, step.target) }
             }
             Action.FORWARD -> {
                 val key = checkNotNull(action.keyCode)
-                requestAction(action) { if (panelWasOpen) it.executeAfterWindowChange(key) else it.execute(key) }
+                requestAction(
+                    action,
+                    direct = { ShizukuDirectControl.injectKey(key, syncInputWindows = panelWasOpen) }
+                ) { if (panelWasOpen) it.executeAfterWindowChange(key) else it.execute(key) }
             }
         }
     }
@@ -851,6 +864,11 @@ class OverlayService : Service() {
                     waitForChange(250)
                 }.getOrDefault(false)
                 if (nativeChanged) return@runCatching 0
+                val directResult = ShizukuDirectControl.setQuickToolsToggle(toggle, !current)
+                if (directResult != null) {
+                    route = "shizuku-direct"
+                    return@runCatching if (directResult != 0) directResult else if (waitForChange(2_000)) 0 else -1
+                }
                 route = "shizuku"
                 val remote = awaitShizuku(Action.QUICK_TOOLS) ?: return@runCatching -4
                 val result = remote.setQuickToolsToggle(toggle.id, !current)
@@ -900,12 +918,18 @@ class OverlayService : Service() {
                             audio.ringerMode == request.mode
                         }.getOrDefault(false)
                         if (nativeChanged) 0 else {
-                            route = "shizuku"
-                            val remote = awaitShizuku(Action.QUICK_TOOLS)
-                            when {
-                                remote == null -> R.string.gesture_shizuku_required
-                                remote.setQuickToolsSoundMode(request.mode) -> 0
-                                else -> R.string.quick_tools_ringer_error
+                            val directApplied = ShizukuDirectControl.setSoundMode(request.mode)
+                            if (directApplied != null) {
+                                route = "shizuku-direct"
+                                if (directApplied) 0 else R.string.quick_tools_ringer_error
+                            } else {
+                                route = "shizuku"
+                                val remote = awaitShizuku(Action.QUICK_TOOLS)
+                                when {
+                                    remote == null -> R.string.gesture_shizuku_required
+                                    remote.setQuickToolsSoundMode(request.mode) -> 0
+                                    else -> R.string.quick_tools_ringer_error
+                                }
                             }
                         }
                     }
@@ -992,24 +1016,38 @@ class OverlayService : Service() {
         return remote.takeIf { !destroyed && canExecute(action) && ShizukuBridge.authorized() }
     }
 
-    private fun requestAction(action: Action, labelRes: Int = action.label, request: (IInputBridge) -> Int) {
+    private fun requestAction(
+        action: Action,
+        labelRes: Int = action.label,
+        direct: (() -> Int?)? = null,
+        request: (IInputBridge) -> Int
+    ) {
         if (!ShizukuBridge.authorized()) {
             Toast.makeText(this, R.string.gesture_shizuku_required, Toast.LENGTH_SHORT).show()
             return
         }
-        bridge.connect()
+        if (direct == null) bridge.connect()
         if (!busy.compareAndSet(false, true)) return
         worker.execute {
             val start = SystemClock.elapsedRealtime()
+            var route = "shizuku"
             val code = runCatching {
-                val remote = awaitShizuku(action)
-                if (destroyed || !canExecute(action) || !ShizukuBridge.authorized()) -4
-                else remote?.let(request) ?: -4
+                if (destroyed || !canExecute(action) || !ShizukuBridge.authorized()) {
+                    -4
+                } else {
+                    val directCode = direct?.invoke()
+                    if (directCode != null) {
+                        route = "shizuku-direct"
+                        directCode
+                    } else {
+                        awaitShizuku(action)?.let(request) ?: -4
+                    }
+                }
             }.getOrDefault(-1)
             val elapsed = SystemClock.elapsedRealtime() - start
             main.post {
                 busy.set(false)
-                if (!destroyed) recordAction(action, labelRes, code, elapsed, "shizuku")
+                if (!destroyed) recordAction(action, labelRes, code, elapsed, route)
             }
         }
     }
