@@ -31,6 +31,7 @@ class HandleView(
     private val beginSlide: (HandleView, SlideAction, startX: Float, startY: Float) -> SlideSession?,
     private val execute: (HandleView, Gesture, startX: Float, startY: Float, dismissedPanel: Boolean) -> Unit
 ) : View(context) {
+    internal var onInputCancelled: (() -> Unit)? = null
     private val instantLongGesture = settings.instantLongGesture
     private val slideAction = if (settings.longGesturesEnabled(id) &&
         settings.action(id, Gesture(id.side, Direction.STRAIGHT, true)) == Action.SLIDE) {
@@ -163,12 +164,17 @@ class HandleView(
                 engine.down(x, y)
                 tapDetector.down(event.rawX, event.rawY, event.eventTime)
             }
-            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> cancelGesture()
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
+                onInputCancelled?.invoke()
+                cancelGesture()
+            }
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
                 if (pointer < 0 || event.pointerCount != 1 || event.getPointerId(0) != pointer) {
+                    onInputCancelled?.invoke()
                     cancelGesture(); return true
                 }
                 if (event.actionMasked == MotionEvent.ACTION_UP && event.flags and MotionEvent.FLAG_CANCELED != 0) {
+                    onInputCancelled?.invoke()
                     cancelGesture()
                     return true
                 }
@@ -192,6 +198,7 @@ class HandleView(
                     val tap = tapDetector.up(event.rawX, event.rawY, event.eventTime) &&
                         !dismissedPanel && engine.slideDistance == null
                     finishGesture(result)
+                    if (result == null) onInputCancelled?.invoke()
                     if (result == null && tap) {
                         relayTap(this, startX * density, startY * density, event)
                     }

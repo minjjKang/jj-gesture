@@ -1,0 +1,81 @@
+# JJ Gesture에 도입할 가장자리 제스처 기능
+
+가장 먼저 **3버튼 탐색에서 JJ 하단 핸들로 홈·최근 앱을 여는 방식**을 검증한다. 버튼 바가 보이는 기기에서도 쓸 수 있게 하고, 바를 숨긴 채 화면 맨 아래까지 쓰는 모드는 기기별 검증 결과에 따라 지원한다. 일반 동작 확장의 첫 배포 후보는 **지정 앱 열기**와 **미디어 이전 곡·재생/일시정지·다음 곡**이다.
+
+2026-12-02 기준 JJ Gesture 0.6.0의 로컬 HEAD `2e43de0`, XGesture `c9409df`, EdgeGesture 5.3.3 `eba2610`의 소스를 비교했다. 아래 우선순위는 한 손 탐색, 기존 설정 호환, Android 11부터의 지원을 기준으로 정했다. 비교 앱을 기기에서 실행해 인식률·지연·배터리를 측정하지 않았으므로 성능 순위는 매기지 않았다. [JJ Gesture 설정](../app/src/main/java/io/github/minjj/oho/GestureSettings.kt) · [XGesture 소스](https://github.com/qpst4/XGesture/blob/c9409dfa93444902b240ca9f1cd524eece68fa90/README.md) · [EdgeGesture 소스](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/README.md)
+
+## 비슷한 기능을 어떻게 구현했나
+
+| 기능 | JJ Gesture | XGesture | EdgeGesture |
+| --- | --- | --- | --- |
+| 입력 영역 | 물리적 좌우에 각 3개까지 핸들을 둔다. 같은 번호의 좌우 핸들은 높이·위치를 공유한다. 기본 모드에서는 시스템 Back과 공존하도록 한쪽의 제외 영역 예산을 활성 핸들에 배분한다. | 좌·우·상·하에 트리거를 배치한다. 가로 모드 핸들을 세로에서 복사한 뒤 독립 편집할 수 있다. | 좌·우·하단을 각각 최대 3구간으로 나눈다. 접근성 오버레이의 구간별 뷰마다 터치 리스너와 동작 세트를 연결한다. |
+| 스와이프 판정 | 독립 JVM 모듈에서 dp 이동 거리와 각도로 직선·위 대각·아래 대각을 나눈다. 방향 경계에 5° 여유를 두고, 긴 스와이프는 거리와 유지 시간을 함께 본다. 직선 유지 후 세로 이동은 밝기·미디어 음량을 연속 조절한다. | 오버레이가 터치를 제스처 세션에 전달한다. 짧게·길게 외에 안쪽으로 밀고 위로 꺾기, 되돌리기, 밀고 머무르기 등을 별도 동작에 배정할 수 있다. | 가로·세로 중 이동량이 큰 축으로 방향을 정한다. 검사한 코드의 스와이프 문턱은 80px, 길게 누르기 타이머는 200ms다. 구간당 3방향 일반·길게 누른 스와이프와 탭·두 번 탭·길게 누르기를 합쳐 9개를 설정한다. |
+| 탭과 오입력 | 핸들의 짧은 탭은 접근성이 연결되면 아래 앱의 같은 좌표로 전달한다. 빠른 도구가 열렸다면 패널을 닫는다. | 탭·두 번 탭과 클릭 전달을 지원한다. 탭 계열은 손을 뗄 때 판정한다. | 두 번 탭이 지정된 구간에서만 단일 탭 실행을 지연한다. 가로 모드에서는 같은 방향으로 두 번 밀어야 실행하는 옵션도 제공한다. |
+| 시스템 동작 실행 | 접근성 연결 시 접근성 오버레이를 쓰고, 그 밖에는 다른 앱 위에 표시하는 권한을 이용한다. 뒤로·최근 앱·캡처는 접근성 전역 동작, 홈은 홈 Intent, 이전 앱·오른쪽 회전 등은 Shizuku 경로를 쓴다. 접근성 서비스는 창 내용을 읽지 않는다. | 입력 판정과 실행기를 나눈다. 뒤로·홈·최근 앱은 접근성 서비스에 보내고 미디어 키와 앱 실행은 각각의 실행 경로에 보낸다. Shizuku·Root·LSPosed를 활용하는 확장 기능도 있다. | 접근성 서비스가 가장자리 입력과 뒤로·홈·최근 앱·잠금·전원 메뉴를 처리한다. 미디어 이전·다음은 AudioManager, 지정 앱은 패키지의 런처 Intent로 실행한다. 일부 고급 기능에서 Shizuku를 사용한다. |
+| 앱 전환과 빠른 도구 | 이전 앱은 같은 사용자·디스플레이의 일반 task를 골라 해당 task ID로 복귀한다. 편집 가능한 빠른 도구, 밝기·미디어 음량, 회전·화면 캡처도 이미 있다. | 한 단계 전환 외에 최근 작업을 보여 주는 선택 패널, 앱·바로가기 실행과 여러 종류의 런처를 제공한다. | 접근성 이벤트로 전면 패키지 이력을 유지하고 제외 목록을 적용해 이전 패키지의 런처 Intent를 실행한다. 확장 패널은 앱 바로가기 8개와 밝기·알람·벨소리·미디어 음량을 제공한다. |
+
+**구현 근거**
+
+- JJ Gesture의 각도·거리 판정, 시스템 Back 제외 영역 배분, 탭 전달과 동작 실행 경로를 확인했다. [GestureEngine](../gesture-core/src/main/kotlin/io/github/minjj/oho/gesture/GestureEngine.kt) · [OverlayService](../app/src/main/java/io/github/minjj/oho/OverlayService.kt) · [접근성 서비스](../app/src/main/java/io/github/minjj/oho/HandleAccessibilityService.kt) · [이전 task 선택](../app/src/main/java/io/github/minjj/oho/PreviousApp.kt)
+- XGesture에서는 입력을 넘기는 지점, 선택 가능한 제스처, 가로 설정의 초기 복사, 미디어·앱 동작 분기를 확인했다. [터치 처리](https://github.com/qpst4/XGesture/blob/c9409dfa93444902b240ca9f1cd524eece68fa90/app/src/main/java/com/slideindex/app/overlay/EdgeGestureTouchDispatcher.kt) · [제스처 종류](https://github.com/qpst4/XGesture/blob/c9409dfa93444902b240ca9f1cd524eece68fa90/core/gesture/src/main/java/com/slideindex/app/gesture/GestureTriggerType.kt) · [가로 배치 저장](https://github.com/qpst4/XGesture/blob/c9409dfa93444902b240ca9f1cd524eece68fa90/feature/settings/src/main/java/com/slideindex/app/settings/TriggerLandscapeSettings.kt) · [동작 실행기](https://github.com/qpst4/XGesture/blob/c9409dfa93444902b240ca9f1cd524eece68fa90/app/src/main/java/com/slideindex/app/gesture/ActionExecutor.kt)
+- EdgeGesture README는 전체화면도 이중 스와이프의 예로 들지만, 검사한 버전의 서비스는 **화면 방향이 가로일 때만** 이 옵션을 활성화한다. ‘이전 앱 제외’도 해당 앱에서 모든 제스처를 끄는 기능과 구분해야 한다. [서비스의 가로 조건](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/screens/gesture/service/EdgeGestureAccessibilityService.kt#L70-L88) · [구간별 입력 판정](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/screens/gesture/service/AccessibilityGestureDetector.kt) · [이전 앱·미디어·앱 실행](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/screens/gesture/service/AccessibilityActionExecutor.kt) · [패널 슬롯](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/data/gesture/ExpandPanelSettings.kt)
+
+## 우선 실험 · 3버튼 탐색에서 하단 제스처 사용
+
+시스템 제스처와 JJ의 가장자리 제스처가 겹치는 문제를 먼저 다룬다. Android의 제스처 탐색에서는 하단 홈·빠른 앱 전환 영역을 좌우 Back처럼 제외 요청할 수 없다. 사용자가 시스템 설정에서 3버튼 탐색을 선택하면 홈·뒤로·최근 앱의 기본 입력이 버튼으로 바뀐다. 이 상태에서 JJ가 하단 스와이프를 맡는 구성이 첫 실험이다. 기기에 따라 버튼 바가 화면 옆으로 이동할 수 있고, 버튼을 치운 뒤에도 하단 스와이프가 시스템 바나 태스크바를 다시 꺼낼 수 있다. [Android 제스처 충돌 지침](https://developer.android.com/develop/ui/views/touch-and-input/gestures/gesturenav) · [Android 탐색 모드](https://support.google.com/android/answer/9079644?hl=en)
+
+### EdgeGesture에서 확인한 동작
+
+| 항목 | EdgeGesture 5.3.3의 구현 | JJ에 가져올 부분 |
+| --- | --- | --- |
+| 배치 | 화면 폭의 80%, 두께 20dp, 중앙 1구간이 기본이다. 설정 범위는 폭 20~100%, 두께 10~50dp, 1~3구간이다. 여러 구간은 약 1dp 간격으로 가로 분할한다. 각 뷰는 접근성 오버레이이며 `BOTTOM \| START`, `y = 0`으로 배치를 요청한다. | 폭과 두께를 조절하는 중앙 1구간부터 시작한다. JJ는 시스템 인셋과 실제 터치 좌표로 시작점을 정한다. [하단 창 생성](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/screens/gesture/service/AccessibilityEdgeViewManager.kt#L105-L162) · [기본 크기](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/data/gesture/GestureSettings.kt#L74-L76) · [설정 범위](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/data/gesture/GestureSettings.kt#L264-L279) |
+| 매핑 | 첫 구간의 위로 밀기는 홈, 위로 길게 밀기는 최근 앱, 수평 좌·우 밀기는 모두 이전 앱이다. 수평 길게 밀기와 탭·두 번 탭·제자리 길게 누르기는 기본 미지정이다. | 위로 홈·위로 유지 후 최근 앱을 우선 적용한다. 양방향 이전 앱은 JJ의 기존 Shizuku 실행 경로가 준비된 경우에 제공한다. 뒤로는 사용자가 선택한 좌우 핸들 또는 하단에 배정할 수 있게 한다. [기본 매핑](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/data/gesture/GestureSettings.kt#L100-L109) · [방향과 슬롯](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/screens/gesture/service/AccessibilityGestureDetector.kt#L323-L352) |
+| 인식·숨김 | 이동량이 큰 축으로 방향을 고르고 80px 문턱과 터치 시작 후 200ms 타이머를 사용한다. ‘오버레이 숨김’은 앱 뷰를 투명하게 한다. 키보드 회피는 별도로 터치를 끈다. 하단 배치·설정·Shizuku 호출 경로에서 3버튼 전환이나 시스템 바 전역 숨김은 확인되지 않았다. | JJ는 기존 dp 단위 거리·유지 시간과 한 번만 실행하는 방식을 재사용한다. 핸들 표시, 터치 활성, 시스템 버튼 바 가시성은 별개로 취급한다. [입력 판정](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/screens/gesture/service/AccessibilityGestureDetector.kt#L43-L104) · [핸들 투명도](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/screens/gesture/service/AccessibilityEdgeViewManager.kt#L166-L196) · [터치 중지](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/screens/gesture/service/AccessibilityEdgeViewManager.kt#L346-L359) · [Shizuku 호출](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/data/shizuku/ShizukuManager.kt#L150-L173) |
+
+### 구현 순서와 지원 판정
+
+1. **버튼 바가 보이는 상태에서 하단 핸들을 먼저 검증한다.** 사용자가 설정에서 3버튼을 선택하고 JJ의 하단 핸들을 켠다. 시스템 버튼이 하단이면 그 위, 측면이면 버튼이 차지한 폭을 제외한 하단에 놓는다. 기존 사용자의 초기값은 꺼짐이다. 제스처 탐색으로 돌아가거나 모드를 판별하기 어려우면 필수 시스템 영역 밖에서만 동작시킨다. 이 단계만으로 좌우 Back 충돌 감소와 하단 인식 품질을 따로 평가할 수 있다.
+2. **하단 전용 입력과 배치를 추가한다.** 기존 `Side.LEFT/RIGHT`는 각도·좌우 쌍·백업 키를 공유하므로 하단에는 별도의 설정 키와 물리적 위·왼쪽·오른쪽 방향을 둔다. `gesture-core`에서 위로 밀다 유지하면 홈 후보를 최근 앱으로 전환하고 손을 뗄 때 한 번 실행한다. 아래로 밀기, 시스템 취소, 회전 중인 입력은 실행하지 않는다. `OverlayService`의 기존 동작 실행기를 연결하고 빠른 도구·측면 핸들과 터치 소유권이 겹치지 않게 한다. 2~3구간은 1구간의 인식과 시스템 공존 확인 후 확장한다. v1 백업을 읽으면 하단 꺼짐으로 복원한다. [JJ 입력 처리](../app/src/main/java/io/github/minjj/oho/HandleView.kt) · [동작 실행](../app/src/main/java/io/github/minjj/oho/OverlayService.kt) · [설정 백업](../app/src/main/java/io/github/minjj/oho/SettingsBackup.kt)
+3. **3버튼 바 숨김은 기종·펌웨어별로 조사한다.** 표준 몰입 API는 해당 앱 창의 시스템 바를 제어한다. JJ 설정 화면에서 성공해도 런처와 다른 앱까지 숨겨지는 근거가 되지 않는다. iPlay60 mini Turbo(Android 14)의 시스템 탐색 설정에서 3버튼을 유지한 채 숨김·자동 숨김을 지원하는지 먼저 확인한다. 제조사 경로가 있으면 수동으로 재현하고, 그다음에만 Shizuku의 셸 권한으로 같은 상태를 읽고 되돌릴 수 있는지 조사한다. 전역 경로가 확인되지 않은 빌드에는 ‘버튼 바 위에서 사용’을 제공한다. JJ의 기존 `SystemEdgePolicy`는 좌우 Back 폭과 제외 영역 한도를 제어하며, 하단 바 제어는 별도 기능이다. [Android 몰입 모드](https://developer.android.com/develop/ui/views/layout/immersive) · [AOSP 시스템 바 제어 대상](https://android.googlesource.com/platform/frameworks/base/%2B/102a1812bddf/services/core/java/com/android/server/wm/InsetsPolicy.java) · [JJ 시스템 가장자리 정책](../app/src/main/java/io/github/minjj/oho/SystemEdgePolicy.kt)
+4. **숨김 후 실제로 돌려받은 공간에만 핸들을 내린다.** 현재 `handleAreaInsets()`는 바가 숨겨져도 원래 크기를 예약한다. 하단 전용 배치는 표시 중인 내비게이션 바, 필수 시스템 제스처, 컷아웃, 키보드와 태스크바를 확인한다. 실제 시작 터치가 JJ에 도착해야 높이를 줄이고, 버튼이나 태스크바가 일시 등장하면 즉시 영역을 양보한다. 키보드에서 하단 핸들을 중지할 때는 키보드 닫기·뒤로 갈 수 있는 경로가 있어야 한다. 대체 경로가 없으면 바를 복구한다. [JJ 인셋 계산](../app/src/main/java/io/github/minjj/oho/HandleView.kt#L15-L20) · [Android 하단 필수 제스처](https://developer.android.com/develop/ui/views/touch-and-input/gestures/gesturenav)
+5. **복구까지 검증된 빌드에서 숨김 옵션을 연다.** 사용자는 먼저 버튼을 보면서 JJ의 뒤로·홈·최근 앱을 실제로 연습한다. JJ가 바를 변경하는 방식은 원래 값을 기록하고, 짧은 체험 시간이 끝나거나 접근성·오버레이가 해제되면 버튼을 복구한다. Shizuku까지 종료되면 앱의 복구 호출도 실패할 수 있으므로, 앱과 Shizuku가 모두 없어도 쓸 수 있는 제조사 바 다시 표시 동작 또는 시스템 설정 복귀 경로를 실제로 확인한다. 앱 강제 종료·재부팅 후에도 이 경로가 작동해야 배포한다. 원상복구는 JJ가 바꾼 값에만 적용하고, 사용자가 수동으로 고른 3버튼 설정은 보존한다.
+
+### 기기 검증과 완료 조건
+
+**1차 구현 결과.** 중앙 하단 핸들, 폭·두께 조절, 네 스와이프의 탐색 동작 선택, 구버전 백업 호환을 구현했다. Android 16 에뮬레이터에서 시스템 3버튼을 표시한 상태로 홈·최근 앱·양방향 이전 앱을 각각 10회 확인했다. 시스템 바 숨김은 기기 검증 대상으로 남아 있다. [하단 핸들 검증 기록](DEVICE_TEST.ko.md)
+
+| 순서 | 시험 | 통과 기준 |
+| --- | --- | --- |
+| 기준선 | iPlay60 mini Turbo(Android 14)와 Android 16 에뮬레이터에서 기존 제스처 탐색, 3버튼 단독, 3버튼+JJ 하단을 같은 앱·같은 위치에서 비교한다. 모델·빌드·런처·탐색 모드를 기록한다. | 좌우 Back·하단 홈·최근 앱·수평 전환을 각각 10회 실시해 의도한 화면, JJ 수신·취소 횟수, 시스템 중복 실행을 기록한다. 공존 모드에서 지정 동작은 각 10/10, 이중 실행 0회, 원래 3버튼도 모두 사용 가능해야 한다. |
+| 숨김 후보 | 지원 후보 기기에서 런처·설정·일반 앱을 오가며 스크린샷, 내비게이션 인셋, 하단 실제 터치 시작점과 결과 화면을 기록한다. 세로·가로, 태스크바 고정·임시 표시, 키보드 열고 닫기, 잠금·해제를 포함한다. | 버튼이 사라짐, 앱 콘텐츠가 빈 띠 없이 확장됨, 확보한 위치에서 JJ 입력이 한 번만 실행됨을 각각 확인한다. 첫 스와이프가 바만 꺼내는 위치는 시스템용으로 남긴다. 바 위 배치로만 통과한 결과는 전역 숨김 지원과 구분해 기록한다. |
+| 복구·호환 | 하단 활성 중 서비스 종료, 접근성 철회, Shizuku 중단, 앱 강제 종료, 재부팅을 각각 시험한다. API 30에서는 최소 지원 버전의 공존 모드와 구버전 백업을 확인한다. | 매번 터치로 시스템 탐색을 다시 사용할 수 있고 사용자 설정이 보존돼야 한다. 숨김 경로 또는 독립 복구가 재현되지 않는 빌드는 공존 모드만 지원한다. |
+
+## 일반 동작과 핸들 설정의 추천 순서
+
+**2026-12-02 구현 결과.** 아래 여섯 항목을 구현했다. 좌우 핸들 동작 선택창에서 앱과 미디어 명령을 지정하고, 빠른 도구 편집기에서 즐겨찾기를 추가한다. 가로 배치·키보드 중지·이중 스와이프·이전 앱 제외 목록은 제스처 설정에 있다. 가로 배치는 처음 켤 때 복사하며, 이중 스와이프의 확인 시간은 두 입력을 놓은 시점 기준 1초다. [Android 16 검증 기록](DEVICE_TEST.ko.md)
+
+| 순서 | 도입 기능과 사용자 이점 | JJ Gesture에 적용할 방법 | 완료 조건 |
+| --- | --- | --- | --- |
+| 1 | **지정 앱 열기.** 예를 들어 오른쪽 아래 대각선을 계산기로 지정하면 현재 앱에서 홈을 거치지 않고 계산기를 연다. 양쪽 비교 앱이 제공하며 기존 JJ 계획에도 있는 후보다. | 기존 동작 선택창에 ‘앱 열기’를 추가한다. 설치된 런처 앱을 고르면 핸들·방향·짧게/길게 슬롯별로 대상 컴포넌트를 저장한다. 기존 ‘앱스 화면’은 앱 서랍을 여는 별도 동작이다. 1차는 제스처 실행, 2차는 같은 선택기와 실행 경로를 빠른 도구의 즐겨찾기에 재사용한다. | 다른 두 슬롯에 서로 다른 앱을 배정해 실제 대상 화면이 열리는지 확인한다. 선택 취소 시 원래 매핑 유지, 대상 앱 삭제 시 재지정 안내, 백업 복원 후 같은 매핑 복구를 확인한다. API 30·34·36에서 오버레이로부터의 실행과 권한 조합을 확인한다. |
+| 2 | **이전 곡·재생/일시정지·다음 곡.** 현재의 음량 슬라이드와 조합하면 재생 앱을 열지 않고 음량과 곡을 모두 제어할 수 있다. XGesture는 세 동작, EdgeGesture는 이전·다음을 구현했다. | AudioManager로 미디어 키의 누름·뗌을 한 쌍 전달하는 실행 경로를 제스처와 빠른 도구가 공유한다. 첫 버전은 재생 명령에 집중하고 재생 상태 표시를 위한 알림 접근 권한은 요구하지 않는다. | 서로 다른 재생 앱 2개에서 전경·백그라운드 실행을 확인한다. 한 제스처에 한 곡만 이동하고, 재생 세션이 없을 때 UI가 성공이나 재생 상태를 단정하지 않아야 한다. |
+| 3 | **가로 전용 핸들 배치.** 태블릿을 돌려 잡을 때 엄지가 닿는 높이와 영상 탐색 바를 피할 위치를 따로 지정한다. XGesture의 가로 프로필에서 가져올 가치가 가장 큰 부분이다. | 처음에는 기존 배치를 공유한다. ‘가로 배치 따로 사용’을 켤 때 현재 값을 한 번 복사하고, 이후 높이·위치·활성 핸들만 별도 저장한다. 제스처 매핑은 공유해 같은 동작을 두 번 설정할 부담을 줄인다. | 세로→가로→세로 회전 후 원래 배치와 동작이 복원된다. 가로에서 모두 끈 핸들이 재시작 후 되살아나지 않는다. 가로가 자연 방향인 태블릿에서도 실제 화면 방향과 Back 제외 영역을 확인한다. |
+| 4 | **키보드 입력 중 핸들 일시 중지.** JJ는 이미 키보드와 겹치는 부분을 잘라낸다. 남아 있는 핸들도 입력 중에는 쉬게 할 선택권이 추가 가치다. XGesture는 유지·위로 이동·축소·중지, EdgeGesture는 입력 수신 중지를 제공한다. | 기존 선택을 보존하면서 ‘키보드가 열리면 핸들 중지’를 추가한다. 현재 IME inset 감지를 재사용해 터치 영역과 Back 제외 요청을 함께 해제하고, 키보드가 닫히면 한 번만 복원한다. | 키보드 양끝 키, 키보드 위 앱 영역, 시스템 Back이 정상 작동한다. 회전·키보드 교체 후에도 핸들이 정확히 복구된다. 플로팅 키보드는 기기별로 감지 범위를 확인한다. |
+| 5 | **이전 앱 전환에서 특정 앱 제외.** 인증 앱처럼 잠깐 들른 화면을 건너뛰고 원래 작업으로 돌아간다. EdgeGesture의 사용자 제외 목록을 JJ의 기존 task 복귀 방식과 결합한다. | 이전 task를 고를 때만 제외 패키지를 거른다. 직접 Binder 호출과 UserService 양쪽에 같은 선택 기준을 적용한다. 현재 JJ처럼 화면 내용을 수집하지 않고 사용자·디스플레이 경계를 지킨다. | A→제외 앱→B 순으로 방문한 뒤 B에서 실행하면 A의 기존 상세 화면이 돌아온다. 후보가 모두 제외되면 다른 사용자나 디스플레이의 앱으로 넘어가지 않는다. |
+| 6 | **가로 모드 이중 스와이프.** 게임이나 영상에서 가장자리를 한 번 잘못 밀어 홈으로 나가는 일을 줄인다. 자주 쓰는 뒤로 가기에는 입력이 한 번 늘어 선택 기능으로 둔다. | EdgeGesture의 같은 방향 확인 방식을 참고한다. JJ에서는 같은 핸들·방향에 짧은 만료 시간을 두고 회전·잠금·취소 시 대기를 해제한다. 우선 일반 스와이프에만 적용해 연속 슬라이드와 분리한다. | 첫 입력은 실행 0회, 시간 내 두 번째 일치 입력은 1회다. 반대쪽 핸들, 다른 방향, 시간 초과로는 실행되지 않는다. 옵션을 끈 기존 사용자의 한 번 밀기와 탭 전달은 그대로 동작한다. |
+
+앱 실행과 미디어는 기존 후보를 앞당긴 것이다. 가로 배치와 키보드 중지는 입력 영역의 확장이다. 4번은 3번과 함께 검증하되 설정은 독립적으로 제공할 수 있다. [기존 동작 계획](GESTURE_ACTIONS_PLAN.ko.md) · [빠른 도구 계획](QUICK_TOOLS_PLAN.ko.md) · [XGesture 키보드 정책](https://github.com/qpst4/XGesture/blob/c9409dfa93444902b240ca9f1cd524eece68fa90/feature/settings/src/main/java/com/slideindex/app/settings/KeyboardTriggerBehavior.kt) · [EdgeGesture의 터치 중지 처리](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/screens/gesture/service/ImeTouchGate.kt)
+
+## 후순위로 둘 차이
+
+- **화면 잠금·전원 메뉴**는 기존 선택 후보에 있는 작은 확장이다. EdgeGesture는 접근성 전역 동작을 쓴다. 다음 동작 묶음에서 검토하고, 화면 잠금은 절전과 실제 보안 잠금의 차이를 기기에서 확인한다. [EdgeGesture 실행기](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/screens/gesture/service/AccessibilityActionExecutor.kt#L102-L121)
+- **두 번 탭·꺾기·되돌리기**는 물리 버튼을 추가하지 않고 입력 수를 늘린다. JJ에서는 각각 기존 탭 전달, 밝기·음량 슬라이드, 중앙으로 밀었다 되돌려 취소하기와 충돌할 수 있다. 현재 매핑 수가 부족하다는 사용 사례가 생기면 한 가지씩 시범 적용한다. [JJ 입력 판정](../gesture-core/src/main/kotlin/io/github/minjj/oho/gesture/GestureEngine.kt) · [XGesture 제스처 종류](https://github.com/qpst4/XGesture/blob/c9409dfa93444902b240ca9f1cd524eece68fa90/core/gesture/src/main/java/com/slideindex/app/gesture/GestureTriggerType.kt)
+- **작업 전환 패널**은 이전 앱 하나로 부족할 때 검토할 만하다. XGesture처럼 여러 작업을 손가락으로 고를 수 있지만, JJ의 첫 구현은 기존 task 복귀를 재사용하는 선택 목록으로 충분하다. [XGesture 작업 전환기](https://github.com/qpst4/XGesture/blob/c9409dfa93444902b240ca9f1cd524eece68fa90/app/src/main/java/com/slideindex/app/overlay/TaskSwitcherOverlayController.kt)
+- **그 밖의 차이**로 XGesture는 OCR·화면 번역·가상 포인터·링 런처·클립보드 이력·복합 동작을, EdgeGesture는 가속도계 기반 뒷면 두드리기·앱 실행 차단·사용 통계를 제공한다. OCR과 번역에는 화면 취득·인식 처리가, 뒷면 두드리기에는 센서 튜닝과 오작동 검증이 추가된다. 한 손 탐색 중심인 이번 계획에서는 보류한다. [XGesture 기능 목록](https://github.com/qpst4/XGesture/blob/c9409dfa93444902b240ca9f1cd524eece68fa90/README.md) · [XGesture 복합 동작 저장소](https://github.com/qpst4/XGesture/blob/c9409dfa93444902b240ca9f1cd524eece68fa90/app/src/main/java/com/slideindex/app/ui/composite/CompositeActionPresetStore.kt) · [EdgeGesture 기능 목록](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/README.md) · [뒷면 두드리기 구현](https://github.com/Evilgodxu/EdgeGesture/blob/eba2610cf58a1324d52f730b604e8d7e674e0bcf/app/src/main/kotlin/com/edgegesture/evilgodxu/screens/gesture/service/BackTapDetector.kt)
+
+## 배포 전 검증
+
+하단 탐색은 위의 기기 검증을 먼저 실시한다. 공존 모드는 독립적으로 배포할 수 있고, 전역 숨김은 기종·펌웨어별 통과 기록이 있을 때 활성화한다. 일반 기능의 배포 순서는 다음과 같다.
+
+1. **1차 배포**는 지정 앱 실행과 미디어 3동작으로 묶는다. 기존 제스처 동작 ID를 보존하고, v1 설정 백업을 새 코드에서 읽도록 한다. 현재 백업은 키 집합과 버전을 엄격히 검사하므로 새 필드 기본값, 구버전 가져오기, 잘못된 대상 값으로 인한 부분 적용 방지를 함께 테스트한다. [설정 백업 구현](../app/src/main/java/io/github/minjj/oho/SettingsBackup.kt)
+2. **2차 배포**는 가로 배치와 키보드 중지로 묶는다. iPlay60 mini Turbo(Android 14)와 Android 16 에뮬레이터에서 키보드 열기→회전→키보드 닫기, 핸들 안팎 시스템 Back, 잠금·해제, 접근성 재연결을 반복한다. 최소 지원 API 30에서도 기존 배치와 새 설정을 확인한다.
+3. **후속 배포**에서 이전 앱 제외와 이중 스와이프를 각각 검증한다. task 필터는 사용자·디스플레이별 후보를, 이중 스와이프는 JVM 테스트에서 시간 경계와 취소를 다룬다. 각 배포 전 `.\scripts\build.ps1`로 프로젝트 테스트·APK·lint를 확인하고 실기기에서는 실제 열린 화면과 재생·터치 결과를 기록한다. [프로젝트 기기 검증 기록](DEVICE_TEST.ko.md)

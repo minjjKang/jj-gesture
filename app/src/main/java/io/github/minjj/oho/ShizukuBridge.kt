@@ -26,7 +26,7 @@ class ShizukuBridge(context: Context, private val changed: () -> Unit) {
     private var closed = false
     private var connectionRequested = false
     private val args = Shizuku.UserServiceArgs(ComponentName(context, InputUserService::class.java))
-        .daemon(false).processNameSuffix("input").debuggable(false).version(16)
+        .daemon(false).processNameSuffix("input").debuggable(false).version(17)
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             if (closed) return

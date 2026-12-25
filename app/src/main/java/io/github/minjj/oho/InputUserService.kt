@@ -114,6 +114,10 @@ class InputUserService : IInputBridge.Stub() {
         PreviousApp.switch(displayId)
     }.onFailure { Log.w("MinjjGesture", "Previous app unavailable", it) }.getOrDefault(-1)
 
+    @Synchronized override fun switchToPreviousAppExcluding(displayId: Int, excludedPackages: Array<String>): Int =
+        runCatching { PreviousApp.switch(displayId, excludedPackages.toSet()) }
+            .onFailure { Log.w("MinjjGesture", "Filtered previous app unavailable", it) }.getOrDefault(-1)
+
     @Synchronized override fun rotateDisplay(displayId: Int, rotation: Int): Int {
         if (displayId < 0 || rotation !in 0..3) return -2
         return runCommand("/system/bin/wm", "user-rotation", "-d", displayId.toString(), "lock", rotation.toString())

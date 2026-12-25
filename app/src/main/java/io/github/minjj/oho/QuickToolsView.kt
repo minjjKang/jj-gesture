@@ -41,6 +41,7 @@ internal class QuickToolsView(
         val openWriteAccess: () -> Unit,
         val setSoundMode: (Int, () -> Unit) -> Boolean,
         val execute: (QuickTool) -> Unit,
+        val launchFavorite: (String) -> Unit,
         val readBrightness: () -> Int?,
         val previewBrightness: (Int) -> Unit,
         val commitBrightness: (Int, (Boolean) -> Unit) -> Unit
@@ -50,7 +51,8 @@ internal class QuickToolsView(
         val addTools: () -> Unit,
         val editTool: (QuickTool) -> Unit,
         val moveTool: (QuickTool, QuickTool) -> Unit,
-        val editSlider: (Int) -> Unit
+        val editSlider: (Int) -> Unit,
+        val editFavorite: (String) -> Unit
     )
 
     private val panelContext = context.createConfigurationContext(Configuration().apply {
@@ -144,7 +146,22 @@ internal class QuickToolsView(
             }
             content.addView(row, sectionParams(content))
         }
-        if (editing == null && !config.brightness && !config.volume && toolCount == 0) {
+        for (target in config.favorites) {
+            val favorite = TextView(context).apply {
+                text = LauncherApps.label(context, target)
+                setTextColor(ink)
+                textSize = 15f
+                gravity = Gravity.CENTER
+                minHeight = touchTarget
+                isFocusable = true
+                background = RippleDrawable(rippleColor, rounded(chipColor, 12), null)
+                setOnClickListener {
+                    if (editing != null) editing.editFavorite(target) else actions?.launchFavorite?.invoke(target)
+                }
+            }
+            content.addView(favorite, sectionParams(content))
+        }
+        if (editing == null && !config.brightness && !config.volume && toolCount == 0 && config.favorites.isEmpty()) {
             content.addView(label(R.string.quick_tools_empty_panel, 14f, muted), sectionParams(content))
         }
     }

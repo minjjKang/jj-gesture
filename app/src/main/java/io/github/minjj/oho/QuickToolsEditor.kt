@@ -50,6 +50,13 @@ internal class QuickToolsEditor(
             bottomMargin = -dp(40)
         })
         bindResizeHandle()
+        addView(button(R.string.favorite_add).apply {
+            setOnClickListener {
+                LauncherApps.choose(context) { target ->
+                    update(config.copy(favorites = (config.favorites + target).distinct()))
+                }
+            }
+        })
         addView(permission)
         dropArea.setOnDragListener { _, event ->
             val tool = event.localState
@@ -112,7 +119,13 @@ internal class QuickToolsEditor(
             addTools = ::showPicker,
             editTool = ::editTool,
             moveTool = ::moveTool,
-            editSlider = ::editSlider
+            editSlider = ::editSlider,
+            editFavorite = { target ->
+                AlertDialog.Builder(context).setTitle(LauncherApps.label(context, target))
+                    .setItems(arrayOf(context.getString(R.string.favorite_remove))) { _, _ ->
+                        update(config.copy(favorites = config.favorites - target))
+                    }.show()
+            }
         )
         panel?.let { preview.removeView(it) }
         val width = layout.width(widthDp)

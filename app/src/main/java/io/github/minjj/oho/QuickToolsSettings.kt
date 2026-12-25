@@ -33,7 +33,10 @@ enum class QuickTool(
     ALL_APPS(R.string.gesture_action_all_apps, R.drawable.ic_qt_all_apps, action = Action.ALL_APPS),
     PREVIOUS_APP(R.string.gesture_action_previous_app, R.drawable.ic_qt_previous_app, action = Action.PREVIOUS_APP),
     SCREENSHOT(R.string.gesture_action_screenshot, R.drawable.ic_qt_screenshot, action = Action.SCREENSHOT),
-    ROTATE_RIGHT(R.string.gesture_action_rotate_right, R.drawable.ic_qt_rotate_right, action = Action.ROTATE_RIGHT)
+    ROTATE_RIGHT(R.string.gesture_action_rotate_right, R.drawable.ic_qt_rotate_right, action = Action.ROTATE_RIGHT),
+    MEDIA_PREVIOUS(R.string.media_previous, android.R.drawable.ic_media_previous, action = Action.MEDIA_PREVIOUS),
+    MEDIA_PLAY_PAUSE(R.string.media_play_pause, android.R.drawable.ic_media_play, action = Action.MEDIA_PLAY_PAUSE),
+    MEDIA_NEXT(R.string.media_next, android.R.drawable.ic_media_next, action = Action.MEDIA_NEXT)
 }
 
 data class QuickToolsConfig(
@@ -42,11 +45,12 @@ data class QuickToolsConfig(
     ),
     val brightness: Boolean = false,
     val volume: Boolean = true,
-    val widthDp: Int = DEFAULT_WIDTH_DP
+    val widthDp: Int = DEFAULT_WIDTH_DP,
+    val favorites: List<String> = emptyList()
 ) {
     // Keep the theme field readable by older builds.
     fun encode(): String = listOf(tools.joinToString(",") { it.name }, brightness, volume, "SYSTEM")
-        .joinToString("|")
+        .joinToString("|") + "|" + favorites.joinToString(",")
 
     companion object {
         const val MIN_WIDTH_DP = 224
@@ -62,7 +66,8 @@ data class QuickToolsConfig(
             return QuickToolsConfig(
                 tools,
                 parts[1].toBooleanStrictOrNull() ?: false,
-                parts[2].toBooleanStrictOrNull() ?: true
+                parts[2].toBooleanStrictOrNull() ?: true,
+                favorites = parts.getOrNull(4).orEmpty().split(',').filter(LauncherApps::validTarget).distinct()
             )
         }
     }

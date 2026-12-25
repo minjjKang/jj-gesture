@@ -31,31 +31,28 @@ internal object PreviousApp {
     private val windowConfiguration by lazy { Configuration::class.java.getField("windowConfiguration") }
     private val activityType by lazy { windowConfiguration.type.getMethod("getActivityType") }
 
-    fun switch(displayId: Int): Int {
+    fun switch(displayId: Int, excluded: Set<String> = emptySet()): Int {
         if (displayId < 0) return -2
         val manager = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
             ?: return -1
-        return switch(displayId, manager)
+        return switchWithManager(displayId, manager, managerClass, excluded)
     }
 
-    fun switchDirect(displayId: Int): Int? {
+    fun switchDirect(displayId: Int, excluded: Set<String> = emptySet()): Int? {
         if (displayId < 0) return -2
         if (!ShizukuBridge.authorized()) return null
         return synchronized(directLock) {
             runCatching {
                 ensureDirectExemptions()
                 val manager = activityTaskService() ?: return@synchronized null
-                switch(displayId, manager)
+                switchWithManager(displayId, manager, managerClass, excluded)
             }.onFailure {
                 Log.w("MinjjGesture", "Direct Shizuku previous app unavailable", it)
             }.getOrNull()
         }
     }
 
-    internal fun switch(displayId: Int, manager: Any): Int =
-        switchWithManager(displayId, manager, managerClass)
-
-    internal fun switchWithManager(displayId: Int, manager: Any, api: Class<*>): Int {
+    internal fun switchWithManager(displayId: Int, manager: Any, api: Class<*>, excluded: Set<String> = emptySet()): Int {
         if (displayId < 0) return -2
         val getTasksMethod = if (api === managerClass) getTasks else api.methods.single { it.name == "getTasks" }
         val startMethod = if (api === managerClass) {
@@ -78,6 +75,7 @@ internal object PreviousApp {
         val previous = tasks.drop(1).firstOrNull { task ->
             val top = task.topActivity
             top != null && top.packageName != "com.android.systemui" &&
+                top.packageName !in excluded && task.baseIntent.component?.packageName !in excluded &&
                 userField.getInt(task) == user &&
                 activityType.invoke(windowConfiguration.get(configurationField.get(task))) == ACTIVITY_TYPE_STANDARD &&
                 task.baseIntent.flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS == 0

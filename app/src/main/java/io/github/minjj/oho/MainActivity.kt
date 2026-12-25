@@ -117,6 +117,7 @@ class MainActivity : Activity() {
             "angles" -> angleEditor(savedInstanceState)
             "animation" -> animationSettings()
             "backup" -> backupSettings()
+            "bottom" -> bottomSettings()
             "handle" -> if (handle != null) handle(handle) else home()
             "home" -> home()
             else -> when (intent.action) {
@@ -240,6 +241,9 @@ class MainActivity : Activity() {
                 handleRow(group, id)
             }
         }
+        toggleMenuRow(card(), getString(R.string.bottom_handle), getString(R.string.bottom_summary),
+            getString(R.string.bottom_handle), settings.bottomEnabled, openMenu = ::bottomSettings)
+            .setOnCheckedChangeListener { _, enabled -> settings.bottomEnabled = enabled }
         if (settings.canAddHandlePair()) {
             row(card(), getString(R.string.handle_add), "") {
                 settings.addHandlePair()
@@ -251,6 +255,38 @@ class MainActivity : Activity() {
             backupSettings()
         }
         updateStatus()
+    }
+
+    private fun bottomSettings() {
+        page = "bottom"
+        screen(getString(R.string.bottom_handle), getString(R.string.bottom_description))
+        val geometry = card()
+        toggle(geometry, getString(R.string.bottom_handle), settings.bottomEnabled) { settings.bottomEnabled = it }
+        slider(geometry, getString(R.string.bottom_width), 20, 100, settings.bottomWidthPercent, "%") {
+            settings.bottomWidthPercent = it
+        }
+        slider(geometry, getString(R.string.bottom_height), 10, 50, settings.bottomHeightDp, "dp") {
+            settings.bottomHeightDp = it
+        }
+        val actions = card()
+        for (gesture in BottomGesture.entries) {
+            val title = getString(when (gesture) {
+                BottomGesture.UP -> R.string.bottom_up
+                BottomGesture.UP_HOLD -> R.string.bottom_hold
+                BottomGesture.LEFT -> R.string.bottom_left
+                BottomGesture.RIGHT -> R.string.bottom_right
+            })
+            if (gesture != BottomGesture.UP) divider(actions)
+            val choices = GestureSettings.bottomActions
+            row(actions, title, getString(settings.bottomAction(gesture).label)) {
+                GestureActionDialog(this, title, getString(R.string.bottom_handle),
+                    choices.map { GestureActionDialog.Choice(getString(it.label)) },
+                    choices.indexOf(settings.bottomAction(gesture))) { index ->
+                    settings.setBottomAction(gesture, choices[index])
+                    bottomSettings()
+                }.show()
+            }
+        }
     }
 
     private fun backupSettings() {
@@ -404,13 +440,17 @@ class MainActivity : Activity() {
                 val g=Gesture(side,direction,long)
                 val label = gestureLabel(g)
                 val action = settings.action(id, g)
-                row(group, label, getString(action.label)) {
+                val detail = if (action == Action.LAUNCH_APP) settings.appTarget(id, g)?.let {
+                    LauncherApps.label(this, it)
+                } ?: getString(R.string.app_missing) else getString(action.label)
+                row(group, label, detail) {
                     showGestureActions(id, g)
                 }
                 if(direction!=Direction.DOWN) divider(group)
             }
         }
         val geometry = card("크기와 위치")
+        if (settings.separateLandscape && settings.landscape) text(geometry, getString(R.string.landscape_editing), 13f)
         val showPreview = !OverlayService.running || !settings.enabled(id)
         text(geometry, getString(R.string.shared_geometry_description), 13f)
         if (showPreview) {
@@ -538,6 +578,19 @@ class MainActivity : Activity() {
             }) { settings.handleWidth = it }
 
         val advanced = sectionCard(R.string.gesture_advanced)
+        toggle(advanced, getString(R.string.separate_landscape), settings.separateLandscape,
+            getString(R.string.landscape_hint)) { settings.separateLandscape = it }
+        toggle(advanced, getString(R.string.pause_ime), settings.pauseOnKeyboard) { settings.pauseOnKeyboard = it }
+        toggle(advanced, getString(R.string.landscape_confirm), settings.confirmInLandscape,
+            getString(R.string.confirm_hint)) { settings.confirmInLandscape = it }
+        row(advanced, getString(R.string.previous_exclude),
+            getString(R.string.excluded_count, settings.excludedPackages.size)) {
+            LauncherApps.chooseExclusions(this, settings.excludedPackages) {
+                settings.excludedPackages = it
+                gestureOptions()
+            }
+        }
+        divider(advanced)
         toggle(
             advanced, getString(R.string.fit_keyboard), settings.fitKeyboard,
             detail = getString(R.string.fit_keyboard_description)
@@ -736,8 +789,15 @@ class MainActivity : Activity() {
             getString(R.string.gesture_action_context, id.title,
                 getString(if (gesture.long) R.string.long_gestures else R.string.short_gestures), gestureLabel(gesture)),
             choices, actions.indexOf(settings.action(id, gesture))) { index ->
-            settings.setAction(id, gesture, actions[index])
-            handle(id)
+            if (actions[index] == Action.LAUNCH_APP) {
+                LauncherApps.choose(this) { target ->
+                    settings.setAppTarget(id, gesture, target)
+                    handle(id)
+                }
+            } else {
+                settings.setAction(id, gesture, actions[index])
+                handle(id)
+            }
         }
         dialog.show()
     }

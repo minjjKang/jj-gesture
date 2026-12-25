@@ -100,4 +100,13 @@ class PreviousAppTest {
         assertEquals(-2, PreviousApp.switchWithManager(-1, manager, FakeTaskManager::class.java))
         assertEquals(-2, PreviousApp.switchDirect(-1))
     }
+
+    @Test fun skipsExcludedPackageAndReturnsNoCandidateWhenEveryPreviousTaskIsExcluded() {
+        val manager = FakeTaskManager(listOf(task(1, "example.current"), task(2, "example.auth"), task(3, "example.a")))
+        assertEquals(0, PreviousApp.switchWithManager(0, manager, FakeTaskManager::class.java, setOf("example.auth")))
+        assertEquals(3, manager.startedTaskId)
+        manager.startedTaskId = null
+        assertEquals(-6, PreviousApp.switchWithManager(0, manager, FakeTaskManager::class.java, setOf("example.auth", "example.a")))
+        assertNull(manager.startedTaskId)
+    }
 }

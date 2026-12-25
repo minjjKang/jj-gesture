@@ -2,6 +2,7 @@ package io.github.minjj.oho
 
 import android.content.Context
 import io.github.minjj.oho.gesture.AngleZones
+import io.github.minjj.oho.gesture.BottomGesture
 import io.github.minjj.oho.gesture.Direction
 import io.github.minjj.oho.gesture.Gesture
 import io.github.minjj.oho.gesture.Side
@@ -60,6 +61,10 @@ class SettingsBackupTest {
         settings.haptics = false
         settings.fastVibration = true
         settings.handleWidth = 31
+        settings.bottomEnabled = true
+        settings.bottomWidthPercent = 52
+        settings.bottomHeightDp = 17
+        settings.setBottomAction(BottomGesture.LEFT, Action.BACK)
         val tools = QuickToolsConfig(listOf(QuickTool.HOTSPOT, QuickTool.BACK), true, false, 350)
         quickTools.save(tools)
         val saved = backup.decode(backup.encode())
@@ -91,6 +96,38 @@ class SettingsBackupTest {
         assertEquals(1, settings.handles(Side.RIGHT).size)
     }
 
+    @Test @Config(qualifiers = "land") fun landscapeAndAppBindingsSurviveBackupWithoutChangingPortrait() {
+        val id = HandleId(Side.LEFT, 0)
+        val gesture = Gesture(Side.LEFT, Direction.UP, false)
+        settings.setPosition(id, 40)
+        settings.separateLandscape = true
+        assertEquals(40, settings.position(id))
+        settings.setPosition(id, 75)
+        settings.setEnabled(id, false)
+        settings.pauseOnKeyboard = true
+        settings.confirmInLandscape = true
+        settings.excludedPackages = setOf("com.example.auth")
+        val target = "com.example.player/.Main"
+        settings.setAppTarget(id, gesture, target)
+        quickTools.save(QuickToolsConfig(tools = listOf(QuickTool.MEDIA_NEXT), favorites = listOf(target)))
+        val saved = backup.decode(backup.encode())
+        settings.prefs.edit().clear().commit()
+        quickTools.save(QuickToolsConfig())
+        backup.restore(saved)
+        assertTrue(settings.pauseOnKeyboard && settings.confirmInLandscape)
+        assertEquals(setOf("com.example.auth"), settings.excludedPackages)
+        assertEquals(75, settings.position(id))
+        assertFalse(settings.enabled(id))
+        assertEquals(40, settings.position(id, false))
+        assertTrue(settings.enabled(id, false))
+        assertEquals(target, settings.appTarget(id, gesture))
+        assertEquals(Action.LAUNCH_APP, settings.action(id, gesture))
+        assertEquals(listOf(target), quickTools.read().favorites)
+        settings.separateLandscape = false
+        settings.separateLandscape = true
+        assertEquals(75, settings.position(id))
+    }
+
     @Test fun restoresOlderBackupWithFastVibrationDisabled() {
         val oldBackup = JSONObject(backup.encode()).also {
             it.getJSONObject("gestures").remove("fastVibration")
@@ -100,6 +137,17 @@ class SettingsBackupTest {
         backup.restore(backup.decode(oldBackup))
 
         assertFalse(settings.fastVibration)
+    }
+
+    @Test fun legacyBackupResetsBottomHandleToDisabledAndKeepsItsDefaultMappings() {
+        val old = JSONObject(backup.encode())
+        val values = old.getJSONObject("gestures")
+        values.keys().asSequence().filter { it.startsWith("bottom") }.toList().forEach(values::remove)
+        settings.bottomEnabled = true
+        settings.setBottomAction(BottomGesture.UP, Action.NONE)
+        backup.restore(backup.decode(old.toString()))
+        assertFalse(settings.bottomEnabled)
+        assertEquals(Action.HOME, settings.bottomAction(BottomGesture.UP))
     }
 
     @Test fun restoresOlderBackupWithItsOriginalSlideRecognitionTime() {
@@ -137,6 +185,8 @@ class SettingsBackupTest {
             modified { it.put("version", "1") },
             modified { it.remove("quickTools") },
             modified { it.getJSONObject("gestures").remove("distance") },
+            modified { it.getJSONObject("gestures").remove("bottom_UP") },
+            modified { it.getJSONObject("gestures").put("bottom_UP", "SLIDE") },
             modified { it.getJSONObject("gestures").put("distance", "48") },
             modified { it.getJSONObject("gestures").put("distance", 48.5) },
             modified { it.getJSONObject("gestures").put("distance", 2147483648L) },

@@ -5,6 +5,8 @@ import android.annotation.SuppressLint
 import android.content.*
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.graphics.Color
+import android.graphics.Rect
 import android.media.AudioManager
 import android.net.Uri
 import android.os.*
@@ -104,6 +106,9 @@ class OverlayService : Service() {
     private lateinit var power: PowerManager
     private lateinit var keyguard: KeyguardManager
     private val handles = mutableListOf<HandleView>()
+    private var bottomHandle: BottomHandleView? = null
+    private val swipeConfirmation = SwipeConfirmation()
+    private var pausedForKeyboard = false
     private var curve: CurveView? = null
     private var curveOwner: HandleView? = null
     private var curveTop = 0
@@ -157,9 +162,14 @@ class OverlayService : Service() {
     private var keyboardBottom = 0
     private val watchKeyboard = object : Runnable {
         override fun run() {
-            val bottom = windows.currentWindowMetrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom
-            if (bottom != keyboardBottom) refreshHandles(rebuild = false)
-            else main.postDelayed(this, 250)
+            val metrics = windows.currentWindowMetrics
+            val bottom = if (settings.fitKeyboard) metrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom else 0
+            val pause = settings.pauseOnKeyboard && imeVisible(metrics)
+            if (pause != pausedForKeyboard || bottom != keyboardBottom) refreshHandles(rebuild = false)
+            else {
+                if (settings.bottomEnabled && !tapRelayInProgress && !capturingScreen) layoutBottomHandle(metrics)
+                main.postDelayed(this, 250)
+            }
         }
     }
     private var receiverRegistered = false
@@ -191,6 +201,7 @@ class OverlayService : Service() {
     private fun updateHandleAppearance() {
         val showHandles = shouldShowHandles()
         handles.forEach { it.updateAppearance(showHandles) }
+        bottomHandle?.setBackgroundColor(if (showHandles) HandleId(Side.LEFT, 0).overlayColor else Color.TRANSPARENT)
     }
 
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -283,8 +294,11 @@ class OverlayService : Service() {
             if (!rebuild) removeHandles()
             torch.stop()
         }
-        val hasHandles = Side.entries.any { side -> settings.handles(side).any(settings::enabled) }
         val metrics = windows.currentWindowMetrics
+        val pause = settings.pauseOnKeyboard && imeVisible(metrics)
+        if (pause && !pausedForKeyboard) removeHandles()
+        pausedForKeyboard = pause
+        val hasHandles = !pause && Side.entries.any { side -> settings.handles(side).any(settings::enabled) }
         // Keep the exclusion budget ready across sleep so handles can claim their full area at wake.
         val extended = hasHandles && settings.extendedEdgeMode
         val suppressBack = extended && settings.suppressSystemBack && canDisplay && !keyguard.isKeyguardLocked
@@ -321,14 +335,102 @@ class OverlayService : Service() {
                 }
             }
         }
-        if (!canDisplay || !hasHandles || capturingScreen) return
-        if (handles.isEmpty() && quickToolsTouchBlocker == null) addQuickToolsTouchBlocker()
-        keyboardBottom = if (settings.fitKeyboard) {
+        if (!canDisplay || capturingScreen || tapRelayInProgress) return
+        if (pause) {
+            keyboardBottom = if (settings.fitKeyboard) metrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom else 0
             main.postDelayed(watchKeyboard, 250)
-            metrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom
-        } else 0
+            return
+        }
+        if (!hasHandles && !settings.bottomEnabled) return
+        if (handles.isEmpty() && quickToolsTouchBlocker == null) addQuickToolsTouchBlocker()
+        if (settings.fitKeyboard || settings.bottomEnabled || settings.pauseOnKeyboard) {
+            main.postDelayed(watchKeyboard, 250)
+        }
+        keyboardBottom = if (settings.fitKeyboard) metrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom else 0
         // Show with the standard exclusion budget while Shizuku applies the requested policy.
         layoutHandles(metrics, (appliedEdgeLimit ?: 0) > 0)
+        if (settings.bottomEnabled) layoutBottomHandle(metrics)
+    }
+
+    // Reserve the stable navigation bar even when another app temporarily hides it.
+    // A visible taskbar or mandatory gesture can reserve more space than the buttons.
+    private fun imeVisible(metrics: WindowMetrics): Boolean =
+        metrics.windowInsets.isVisible(WindowInsets.Type.ime()) ||
+            metrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom > 0
+
+    private fun bottomHandleBounds(metrics: WindowMetrics): Rect? {
+        val insets = metrics.windowInsets
+        if (insets.isVisible(WindowInsets.Type.ime()) || insets.getInsets(WindowInsets.Type.ime()).bottom > 0 ||
+            keyguard.isKeyguardLocked || quickTools != null) return null
+        val safe = insets.handleAreaInsets()
+        val touch = insets.getInsets(WindowInsets.Type.tappableElement() or WindowInsets.Type.systemGestures())
+        fun margin(side: Side, reserved: Int, systemTouch: Int): Int {
+            val handle = if (settings.handles(side).any(settings::enabled)) dp(settings.handleWidth) else 0
+            return maxOf(reserved + handle, systemTouch)
+        }
+        val left = margin(Side.LEFT, safe.left, touch.left)
+        val right = metrics.bounds.width() - margin(Side.RIGHT, safe.right, touch.right)
+        val width = (right - left) * settings.bottomWidthPercent / 100
+        val bottom = metrics.bounds.height() - maxOf(safe.bottom, touch.bottom)
+        val top = bottom - dp(settings.bottomHeightDp)
+        if (width <= 0 || top < safe.top) return null
+        val x = left + (right - left - width) / 2
+        return Rect(x, top, x + width, bottom)
+    }
+
+    @SuppressLint("RtlHardcoded") // Bounds use physical display coordinates.
+    private fun layoutBottomHandle(metrics: WindowMetrics) {
+        val bounds = bottomHandleBounds(metrics)
+        if (bounds == null) {
+            removeBottomHandle()
+            return
+        }
+        val existing = bottomHandle
+        val params = existing?.layoutParams as? WindowManager.LayoutParams ?: WindowManager.LayoutParams(
+            bounds.width(), bounds.height(), overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            setFitInsetsTypes(0)
+            gravity = Gravity.TOP or Gravity.LEFT
+            title = getString(R.string.bottom_handle)
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        if (existing != null && params.x == bounds.left && params.y == bounds.top &&
+            params.width == bounds.width() && params.height == bounds.height()) return
+        params.x = bounds.left
+        params.y = bounds.top
+        params.width = bounds.width()
+        params.height = bounds.height()
+        try {
+            if (existing == null) {
+                val view = BottomHandleView(this, settings, ::executeBottomGesture, ::relayHandleTap)
+                windows.addView(view, params)
+                bottomHandle = view
+                updateHandleAppearance()
+            } else {
+                existing.cancelGesture()
+                windows.updateViewLayout(existing, params)
+            }
+        } catch (_: RuntimeException) {
+            lastResult = getString(R.string.accessibility_overlay_failed)
+            stopSelf()
+        }
+    }
+
+    private fun executeBottomGesture(gesture: BottomGesture) {
+        val action = settings.bottomAction(gesture)
+        if (action == Action.NONE || quickTools != null || keyguard.isKeyguardLocked) return
+        if (settings.haptics) GestureHaptics.play(this, settings.vibrationStrength)
+        execute(action)
+    }
+
+    private fun removeBottomHandle() {
+        bottomHandle?.let {
+            it.cancelGesture()
+            runCatching { windows.removeViewImmediate(it) }
+        }
+        bottomHandle = null
     }
 
     // Sides are physical screen edges, independent of the UI language's reading direction.
@@ -393,7 +495,10 @@ class OverlayService : Service() {
                         val view = HandleView(
                             this, id, settings, exclusions[index], ::showCurve, ::relayHandleTap,
                             ::dismissQuickToolsOnSwipe, ::beginHandleSlide, ::executeHandleGesture
-                        ).apply { updateAppearance(shouldShowHandles()) }
+                        ).apply {
+                            onInputCancelled = swipeConfirmation::clear
+                            updateAppearance(shouldShowHandles())
+                        }
                         windows.addView(view, params)
                         handles += view
                     }
@@ -408,6 +513,7 @@ class OverlayService : Service() {
 
     private fun dismissQuickToolsOnSwipe(handle: HandleView, startX: Float, startY: Float): Boolean {
         if (quickTools == null || reservesSystemBack(handle, startX, startY)) return false
+        if (settings.confirmInLandscape && settings.landscape) return false
         closeQuickTools(animate = false)
         return true
     }
@@ -416,6 +522,8 @@ class OverlayService : Service() {
         handle: HandleView, action: SlideAction, startX: Float, startY: Float
     ): SlideSession? {
         if (reservesSystemBack(handle, startX, startY)) return null
+        swipeConfirmation.clear()
+        if (quickTools != null) closeQuickTools(animate = false)
         val displayId = handle.display?.displayId ?: Display.DEFAULT_DISPLAY
         return beginSlideAdjustment(action, displayId, brightnessControl) { percent ->
             showSlideFeedback(handle, action, percent)
@@ -454,8 +562,15 @@ class OverlayService : Service() {
     private fun executeHandleGesture(
         handle: HandleView, gesture: Gesture, startX: Float, startY: Float, dismissedPanel: Boolean
     ) {
-        if (reservesSystemBack(handle, startX, startY)) return
+        if (reservesSystemBack(handle, startX, startY)) {
+            swipeConfirmation.clear()
+            return
+        }
         val action = settings.action(handle.id, gesture)
+        if (settings.confirmInLandscape && settings.landscape && !gesture.long && !keyguard.isKeyguardLocked &&
+            action != Action.NONE) {
+            if (!swipeConfirmation.accept(handle.id.slot, gesture, SystemClock.uptimeMillis())) return
+        } else swipeConfirmation.clear()
         if (action == Action.QUICK_TOOLS) {
             if (quickTools == null) {
                 openQuickTools(handle, startY)
@@ -464,7 +579,8 @@ class OverlayService : Service() {
                 closeQuickTools()
             }
         } else {
-            execute(action, handle, dismissedPanel)
+            val target = if (action == Action.LAUNCH_APP) settings.appTarget(handle.id, gesture) else null
+            execute(action, handle, dismissedPanel, target)
         }
     }
 
@@ -484,7 +600,7 @@ class OverlayService : Service() {
         return handle.systemGestureExclusionRects.none { it.contains(localX, localY) }
     }
 
-    private fun relayHandleTap(handle: HandleView, x: Float, y: Float, event: MotionEvent) {
+    private fun relayHandleTap(handle: View, x: Float, y: Float, event: MotionEvent) {
         if (quickTools != null) {
             closeQuickTools()
             return
@@ -602,24 +718,43 @@ class OverlayService : Service() {
         }
     }
 
-    private fun execute(action: Action, handle: HandleView? = null, dismissedPanel: Boolean = false) {
+    private fun execute(action: Action, handle: HandleView? = null, dismissedPanel: Boolean = false, target: String? = null) {
         if (action == Action.NONE || action == Action.QUICK_TOOLS || busy.get() || !actionAvailable(action)) return
         handle?.performActionHaptic()
         if (quickTools == null) {
-            executeAfterPanelClosed(action, panelWasOpen = dismissedPanel)
+            executeAfterPanelClosed(action, panelWasOpen = dismissedPanel, target = target)
             return
         }
         closeQuickTools {
             if (!destroyed && !busy.get() && actionAvailable(action)) {
-                executeAfterPanelClosed(action, panelWasOpen = true)
+                executeAfterPanelClosed(action, panelWasOpen = true, target = target)
             }
         }
     }
 
     @Suppress("DEPRECATION") // The WindowManager is scoped to the handle display.
-    private fun executeAfterPanelClosed(action: Action, panelWasOpen: Boolean) {
+    private fun executeAfterPanelClosed(action: Action, panelWasOpen: Boolean, target: String?) {
         when (action) {
             Action.NONE, Action.QUICK_TOOLS, Action.SLIDE -> Unit
+            Action.LAUNCH_APP -> {
+                val intent = LauncherApps.intent(this, target)
+                if (intent == null || !launchActivity(intent)) {
+                    lastResult = getString(R.string.app_missing)
+                    Toast.makeText(this, R.string.app_missing, Toast.LENGTH_LONG).show()
+                } else {
+                    recordAction(action, action.label, 0, 0, "launcher")
+                }
+            }
+            Action.MEDIA_PREVIOUS, Action.MEDIA_PLAY_PAUSE, Action.MEDIA_NEXT -> {
+                val audio = getSystemService(AudioManager::class.java)
+                val time = SystemClock.uptimeMillis()
+                val key = checkNotNull(action.keyCode)
+                val sent = runCatching {
+                    audio.dispatchMediaKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_DOWN, key, 0))
+                    audio.dispatchMediaKeyEvent(KeyEvent(time, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, key, 0))
+                }.isSuccess
+                recordAction(action, action.label, if (sent) 0 else -1, SystemClock.uptimeMillis() - time, "media-key")
+            }
             Action.FLASHLIGHT -> torch.toggle()
             Action.AUTO_ROTATION -> toggleAutoRotation(this, ::openWriteAccess)
             Action.HOME -> requestPublicAction(action, "android") {
@@ -645,10 +780,12 @@ class OverlayService : Service() {
             }
             Action.PREVIOUS_APP -> {
                 val displayId = windows.defaultDisplay.displayId
+                val excluded = settings.excludedPackages
                 requestAction(
                     action,
-                    direct = { PreviousApp.switchDirect(displayId) }
-                ) { it.switchToPreviousApp(displayId) }
+                    direct = { PreviousApp.switchDirect(displayId, excluded) }
+                ) { if (excluded.isEmpty()) it.switchToPreviousApp(displayId)
+                    else it.switchToPreviousAppExcluding(displayId, excluded.toTypedArray()) }
             }
             Action.ROTATE_RIGHT -> {
                 val display = windows.defaultDisplay
@@ -786,6 +923,7 @@ class OverlayService : Service() {
             openWriteAccess = ::openWriteAccess,
             setSoundMode = ::setQuickToolsSoundMode,
             execute = ::executeQuickTool,
+            launchFavorite = { execute(Action.LAUNCH_APP, target = it) },
             readBrightness = { brightnessControl.currentBrightness(displayId) },
             previewBrightness = { brightnessControl.preview(displayId, it) },
             commitBrightness = { value, settled -> brightnessControl.commit(displayId, value, settled) }
@@ -816,6 +954,7 @@ class OverlayService : Service() {
         }
         if (setQuickToolsTouchBlocking(true) && runCatching { windows.addView(view, params) }.isSuccess) {
             quickTools = view
+            removeBottomHandle()
             handle.performActionHaptic()
         } else {
             setQuickToolsTouchBlocking(false)
@@ -1059,6 +1198,8 @@ class OverlayService : Service() {
     }
 
     private fun removeHandleWindows() {
+        swipeConfirmation.clear()
+        removeBottomHandle()
         removeSlideFeedback()
         tapRelayGeneration++
         tapRelayInProgress = false

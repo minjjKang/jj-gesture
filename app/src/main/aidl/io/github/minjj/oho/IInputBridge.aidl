@@ -10,5 +10,6 @@ interface IInputBridge {
     int executeAfterWindowChange(int keyCode) = 10;
     boolean setTemporaryBrightness(int displayId, int value) = 11;
     boolean commitBrightness(int displayId, int value) = 12;
+    int switchToPreviousAppExcluding(int displayId, in String[] excludedPackages) = 13;
     void destroy() = 16777114;
 }

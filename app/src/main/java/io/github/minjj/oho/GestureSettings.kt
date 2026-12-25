@@ -1,6 +1,7 @@
 package io.github.minjj.oho
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.view.KeyEvent
 import io.github.minjj.oho.gesture.*
@@ -21,7 +22,11 @@ enum class Action(val label: Int, val keyCode: Int? = null) {
     AUTO_ROTATION(R.string.quick_tool_rotation),
     ROTATE_RIGHT(R.string.gesture_action_rotate_right),
     QUICK_TOOLS(R.string.quick_tools_title),
-    SLIDE(R.string.slide_gesture)
+    SLIDE(R.string.slide_gesture),
+    LAUNCH_APP(R.string.launch_app),
+    MEDIA_PREVIOUS(R.string.media_previous, KeyEvent.KEYCODE_MEDIA_PREVIOUS),
+    MEDIA_PLAY_PAUSE(R.string.media_play_pause, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE),
+    MEDIA_NEXT(R.string.media_next, KeyEvent.KEYCODE_MEDIA_NEXT)
 }
 
 enum class SlideAction(val label: Int) {
@@ -45,11 +50,17 @@ data class HandleId(val side: Side, val slot: Int) {
 
 data class WaveStyle(val fillColor: Int, val borderColor: Int, val borderWidthDp: Int, val arrowColor: Int)
 
-class GestureSettings(context: Context) {
+class GestureSettings(private val context: Context) {
     companion object {
         const val MIN_HANDLE_HEIGHT_DP = 80
         const val MAX_HANDLE_HEIGHT_DP = 4096
         internal const val KEY_SHOW_HANDLES = "showHandles"
+        val bottomActions = listOf(Action.NONE, Action.BACK, Action.HOME, Action.RECENTS, Action.PREVIOUS_APP)
+        fun defaultBottomAction(gesture: BottomGesture) = when (gesture) {
+            BottomGesture.UP -> Action.HOME
+            BottomGesture.UP_HOLD -> Action.RECENTS
+            BottomGesture.LEFT, BottomGesture.RIGHT -> Action.PREVIOUS_APP
+        }
     }
 
     val prefs = context.getSharedPreferences("gesture", Context.MODE_PRIVATE)
@@ -64,9 +75,66 @@ class GestureSettings(context: Context) {
     var handleWidth: Int
         get() = prefs.getInt("sharedHandleWidth", 16).coerceIn(8, 32)
         set(value) { prefs.edit().putInt("sharedHandleWidth", value).apply() }
+    var bottomEnabled: Boolean
+        get() = prefs.getBoolean("bottomEnabled", false)
+        set(value) { prefs.edit().putBoolean("bottomEnabled", value).apply() }
+    var bottomWidthPercent: Int
+        get() = prefs.getInt("bottomWidthPercent", 80).coerceIn(20, 100)
+        set(value) { prefs.edit().putInt("bottomWidthPercent", value.coerceIn(20, 100)).apply() }
+    var bottomHeightDp: Int
+        get() = prefs.getInt("bottomHeightDp", 20).coerceIn(10, 50)
+        set(value) { prefs.edit().putInt("bottomHeightDp", value.coerceIn(10, 50)).apply() }
+
+    fun bottomAction(gesture: BottomGesture): Action {
+        val name = prefs.getString("bottom_${gesture.name}", null)
+        return bottomActions.find { it.name == name } ?: defaultBottomAction(gesture)
+    }
+
+    fun setBottomAction(gesture: BottomGesture, action: Action) {
+        require(action in bottomActions)
+        prefs.edit().putString("bottom_${gesture.name}", action.name).apply()
+    }
     var fitKeyboard: Boolean
         get() = prefs.getBoolean("fitKeyboard", true)
         set(value) { prefs.edit().putBoolean("fitKeyboard", value).apply() }
+
+    var pauseOnKeyboard: Boolean
+        get() = prefs.getBoolean("pauseOnKeyboard", false)
+        set(value) { prefs.edit().putBoolean("pauseOnKeyboard", value).apply() }
+    var confirmInLandscape: Boolean
+        get() = prefs.getBoolean("confirmInLandscape", false)
+        set(value) { prefs.edit().putBoolean("confirmInLandscape", value).apply() }
+    val landscape: Boolean get() = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var separateLandscape: Boolean
+        get() = prefs.getBoolean("separateLandscape", false)
+        set(value) {
+            val edit = prefs.edit()
+            if (value && !prefs.contains("land_handle_pair_0_height")) {
+                for (slot in 0 until HandleId.SLOT_COUNT) {
+                    val id = HandleId(Side.LEFT, slot)
+                    edit.putInt("land_" + pairKey(slot, "height"), height(id, false))
+                        .putInt("land_" + pairKey(slot, "position"), position(id, false))
+                    for (side in Side.entries) {
+                        val handle = HandleId(side, slot)
+                        edit.putBoolean("land_" + handle.prefix + "enabled", enabled(handle, false))
+                    }
+                }
+            }
+            edit.putBoolean("separateLandscape", value).apply()
+        }
+    private val landscapeProfile get() = separateLandscape && landscape
+    private fun profileKey(key: String, useLandscape: Boolean) = if (useLandscape) "land_$key" else key
+
+    var excludedPackages: Set<String>
+        get() = prefs.getString("excludedPackages", "").orEmpty().split(',').filter(String::isNotEmpty).toSet()
+        set(value) { prefs.edit().putString("excludedPackages", value.sorted().joinToString(",")).apply() }
+
+    fun targetKey(id: HandleId, gesture: Gesture) = id.prefix + actionKey(gesture) + "_target"
+    fun appTarget(id: HandleId, gesture: Gesture) = prefs.getString(targetKey(id, gesture), null)
+    fun setAppTarget(id: HandleId, gesture: Gesture, target: String) {
+        prefs.edit().putString(targetKey(id, gesture), target)
+            .putString(id.prefix + actionKey(gesture), Action.LAUNCH_APP.name).apply()
+    }
     var extendedEdgeMode: Boolean
         get() = prefs.getBoolean("extendedEdgeMode", false)
         set(value) { prefs.edit().putBoolean("extendedEdgeMode", value).apply() }
@@ -177,13 +245,13 @@ class GestureSettings(context: Context) {
 
     private fun quantizeHold(value: Int) = (value.coerceIn(200, 800) + 5) / 10 * 10
 
-    fun enabled(id: HandleId): Boolean {
+    fun enabled(id: HandleId, useLandscape: Boolean = landscapeProfile): Boolean {
         val legacy = id.slot == 0
         val default = if (legacy) prefs.getBoolean(if (id.side == Side.LEFT) "left" else "right", id.side == Side.LEFT) else true
-        return prefs.getBoolean(id.prefix + "enabled", default)
+        return prefs.getBoolean(profileKey(id.prefix + "enabled", useLandscape), default)
     }
     fun setEnabled(id: HandleId, value: Boolean) {
-        prefs.edit().putBoolean(id.prefix + "enabled", value).apply()
+        prefs.edit().putBoolean(profileKey(id.prefix + "enabled", landscapeProfile), value).apply()
     }
     fun longGesturesEnabled(id: HandleId): Boolean = prefs.getBoolean(id.prefix + "longGesturesEnabled", true)
     fun setLongGesturesEnabled(id: HandleId, value: Boolean) {
@@ -209,20 +277,20 @@ class GestureSettings(context: Context) {
         }
         edit.putBoolean("slideAsLongAction", true).apply()
     }
-    fun height(id: HandleId) = prefs.getInt(pairKey(id.slot, "height"), 140)
+    fun height(id: HandleId, useLandscape: Boolean = landscapeProfile) = prefs.getInt(profileKey(pairKey(id.slot, "height"), useLandscape), 140)
         .coerceIn(MIN_HANDLE_HEIGHT_DP, MAX_HANDLE_HEIGHT_DP)
-    fun position(id: HandleId) = prefs.getInt(pairKey(id.slot, "position"), defaultPosition(id.slot)).coerceIn(0, 100)
+    fun position(id: HandleId, useLandscape: Boolean = landscapeProfile) = prefs.getInt(profileKey(pairKey(id.slot, "position"), useLandscape), defaultPosition(id.slot)).coerceIn(0, 100)
     fun setHeight(id: HandleId, value: Int) {
-        prefs.edit().putInt(pairKey(id.slot, "height"), value).apply()
+        prefs.edit().putInt(profileKey(pairKey(id.slot, "height"), landscapeProfile), value).apply()
     }
     fun setPosition(id: HandleId, value: Int) {
-        prefs.edit().putInt(pairKey(id.slot, "position"), value).apply()
+        prefs.edit().putInt(profileKey(pairKey(id.slot, "position"), landscapeProfile), value).apply()
     }
 
     private fun pairKey(slot: Int, key: String) = "handle_pair_${slot}_$key"
     private fun defaultPosition(slot: Int) = listOf(50, 15, 85)[slot]
 
-    fun isHandleGeometryKey(key: String?) = key == "sharedHandleWidth" || key?.startsWith("handle_pair_") == true
+    fun isHandleGeometryKey(key: String?) = key == "sharedHandleWidth" || key?.removePrefix("land_")?.startsWith("handle_pair_") == true
 
     private fun migrateFullHeight() {
         val edit = prefs.edit()
